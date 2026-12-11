@@ -44,6 +44,7 @@
     align-items: center; justify-content: center; line-height: 1; }
   .lado button small { font-size: 8.5px; font-weight: 600; margin-top: 3px; letter-spacing: .3px; }
   .lado button.apagado { background: rgba(255,59,92,.75); }
+  .lado button.activo { background: rgba(255,59,92,.55); box-shadow: 0 0 0 2px rgba(255,255,255,.5); }
 
   /* Antes de empezar */
   #previa { position: absolute; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
@@ -73,6 +74,10 @@
   #destacado small { display: block; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c56e; }
   #destacado b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #destacado span { font-weight: 700; color: #f0d880; }
+  #destacado { overflow: hidden; }
+  #destacado::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #ff3b5c; transform-origin: left; transform: scaleX(0); }
+  #destacado.cuenta::after { animation: vaciar 5s linear forwards; }
+  @keyframes vaciar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   #destacado button { border: 1px solid rgba(255,255,255,.3); border-radius: 8px; background: none; color: #fff; padding: 8px 10px; font-size: 12px; }
   #barra { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
   #barra input { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; padding: 11px 16px; font-size: 16px; outline: none; }
@@ -100,6 +105,30 @@
   .prod.agotado { opacity: .45; }
   .vacio { grid-column: 1 / -1; text-align: center; opacity: .6; font-size: 13px; padding: 30px 0; }
 
+  button.pill { border: none; color: #fff; font-family: inherit; cursor: pointer; }
+  button.pill::after { content: ' ›'; opacity: .6; }
+  #conectadas, #filtros { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; background: #16110a; border-top: 1px solid rgba(232,197,110,.4);
+    border-radius: 18px 18px 0 0; transform: translateY(105%); transition: transform .3s ease; z-index: 12; }
+  #conectadas { max-height: 70%; }
+  #conectadas.on, #filtros.on { transform: none; }
+  #conLista { overflow-y: auto; padding: 0 14px 6px; display: flex; flex-direction: column; gap: 4px; }
+  #conectadas .nota { padding: 4px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .con-fila { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .con-fila:last-child { border-bottom: none; }
+  .con-ini { width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; color: #1a1206;
+    background: linear-gradient(135deg, #b48226, #f0d880); }
+  .con-fila div { flex: 1; min-width: 0; }
+  .con-fila b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .con-fila small { font-size: 11.5px; opacity: .6; }
+  .con-fila i { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  .con-fila.conectando { opacity: .55; }
+  .con-fila.conectando i { background: #f0c46e; box-shadow: none; }
+  #filtrosLista { display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 8px; scrollbar-width: none; }
+  .filtro { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; border: none; background: none; color: #fff; font-family: inherit; font-size: 11.5px; cursor: pointer; }
+  .filtro span { width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 2px solid transparent; }
+  .filtro.on span { border-color: #ff3b5c; box-shadow: 0 0 0 2px rgba(255,59,92,.35); }
+  .filtro.on { font-weight: 700; }
+  #filtros .nota { padding: 2px 16px calc(14px + env(safe-area-inset-bottom)); }
   #aviso { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 11px 18px; border-radius: 14px; background: rgba(0,0,0,.8); border: 1px solid rgba(232,197,110,.6);
     color: #f0d880; font-size: 13px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 20; }
   #aviso.on { opacity: 1; }
@@ -140,13 +169,14 @@
   <div class="top">
     <span class="tag prev" id="tag">VISTA PREVIA</span>
     <span class="pill oculto" id="reloj">00:00</span>
-    <span class="pill oculto" id="vistas">👁 0</span>
+    <button type="button" class="pill oculto" id="vistas" title="Ver quién está conectada">👁 0</button>
     <span class="pill oculto" id="corazones">❤️ 0</span>
     <button class="salir" type="button" id="btnSalir">Salir</button>
   </div>
 
   <div class="lado">
     <button type="button" id="btnGirar">🔄<small>Girar</small></button>
+    <button type="button" id="btnFiltros">✨<small>Filtros</small></button>
     <button type="button" id="btnMic">🎙️<small>Micrófono</small></button>
     <button type="button" id="btnProductos">💍<small>Mostrar</small></button>
     <button type="button" id="btnCompartir">↗<small>Compartir</small></button>
@@ -194,6 +224,18 @@
     </div>
   </div>
 
+  <div id="conectadas">
+    <div class="hoja-cab"><b id="conTitulo">Conectadas</b><button type="button" id="conCerrar">×</button></div>
+    <div id="conLista"></div>
+    <p class="nota" id="conNota"></p>
+  </div>
+
+  <div id="filtros">
+    <div class="hoja-cab"><b>Filtros</b><button type="button" id="filtrosCerrar">×</button></div>
+    <div id="filtrosLista"></div>
+    <p class="nota" id="filtrosNota">Las clientas ven el filtro que elijas. Con filtro, mantén esta pantalla al frente.</p>
+  </div>
+
   <div id="aviso"></div>
 </div>
 
@@ -223,8 +265,10 @@
 
   let flujo = null, camara = 'user', micOn = true, iceServers = ICE_POR_DEFECTO;
   let sesion = null, inicio = 0, enVivo = false;
-  const clientas = new Map();   // id → { pc, nombre }
+  const clientas = new Map();   // id → { pc, nombre, conectadaDesde }
   let desuscribir = [], latidoTimer = null, relojTimer = null, conteoTimer = null, ultimoConteo = -1;
+  const DURA_PIEZA = 5000;   // la pieza aparece en las pantallas 5 segundos
+  let quitarPiezaTimer = null;
   let productos = [], catActiva = '', destacadoId = null, ultimoCorazones = null, wakeLock = null, avisoTimer = null;
 
   function aviso(txt, ms) {
@@ -406,17 +450,136 @@
       if (!navigator.mediaDevices) throw Object.assign(new Error('sin mediaDevices'), { name: 'SecurityError' });
       const nuevo = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: camara, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 24, max: 30 } },
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+        // Sin cancelación de eco: en esta pantalla no suena nada y ese filtro deja la voz «hueca» / metálica
+        audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }
       });
-      ponerFlujo(nuevo);
+      usarCamara(nuevo);
       sc.classList.add('oculto');
     } catch (e) {
-      if (PRUEBA) { ponerFlujo(flujoDePrueba()); $('cam').classList.remove('espejo'); sc.classList.add('oculto'); aviso('Modo prueba: cámara simulada'); return; }
+      if (PRUEBA) { simulada = true; usarCamara(flujoDePrueba()); sc.classList.add('oculto'); aviso('Modo prueba: cámara simulada'); return; }
       sc.innerHTML = '<div style="font-size:40px">📷</div><div>' + await motivoSinCamara(e) + '</div>';
       sc.classList.remove('oculto');
       console.warn('[En vivo] Cámara:', e);
     }
   }
+
+  // ── Filtros (estilo TikTok) ─────────────────────────────────────────
+  // La cámara pasa por un lienzo WebGL que aplica el filtro; lo que se ve aquí es lo
+  // mismo que reciben las clientas. «Normal» envía la cámara directo, sin procesar.
+  const FILTROS = [
+    { id: 'normal',  nombre: 'Normal',   ico: '⭕', fondo: '#333' },
+    { id: 'belleza', nombre: 'Belleza',  ico: '🌸', fondo: 'linear-gradient(135deg,#f7b2c4,#f3d1a8)', p: { be: .8, br: 1.07, sa: 1.05, ca: .15 } },
+    { id: 'joyas',   nombre: 'Joyas',    ico: '💎', fondo: 'linear-gradient(135deg,#6ad0ff,#f0d880)', p: { co: 1.18, sa: 1.35, br: 1.03 } },
+    { id: 'dorado',  nombre: 'Dorado',   ico: '✨', fondo: 'linear-gradient(135deg,#b48226,#f0d880)', p: { ca: .7, sa: 1.2, br: 1.05, se: .08 } },
+    { id: 'brillo',  nombre: 'Luz',      ico: '☀️', fondo: 'linear-gradient(135deg,#fff3b0,#ffd166)', p: { br: 1.16, co: 1.05, sa: 1.08 } },
+    { id: 'rosa',    nombre: 'Rosa',     ico: '💗', fondo: 'linear-gradient(135deg,#ff8fb1,#ffc4d6)', p: { ro: .8, br: 1.07, be: .4, sa: 1.05 } },
+    { id: 'frio',    nombre: 'Frío',     ico: '❄️', fondo: 'linear-gradient(135deg,#8ec5ff,#cfe8ff)', p: { ca: -.6, sa: 1.05, br: 1.03 } },
+    { id: 'vintage', nombre: 'Vintage',  ico: '📷', fondo: 'linear-gradient(135deg,#a47148,#e6c79c)', p: { se: .55, co: 1.08, br: .97 } },
+    { id: 'byn',     nombre: 'B/N',      ico: '🖤', fondo: 'linear-gradient(135deg,#111,#ddd)', p: { sa: 0, co: 1.15 } },
+  ];
+  let cruda = null, motor = null, simulada = false;
+  let filtro = (() => { try { return localStorage.getItem('pm_envivo_filtro') || 'normal'; } catch (e) { return 'normal'; } })();
+
+  function crearMotor() {
+    const c = document.createElement('canvas');
+    if (!c.captureStream) return null;
+    const gl = c.getContext('webgl', { premultipliedAlpha: false, antialias: false });
+    if (!gl) return null;
+    const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}'));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 px;
+      uniform float br,co,sa,ca,se,be,ro;
+      void main(){
+        vec3 c=texture2D(t,uv).rgb;
+        if(be>0.){                       // piel suave: desenfoque que respeta los bordes
+          vec3 s=vec3(0.);
+          for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)s+=texture2D(t,uv+vec2(float(i),float(j))*px*2.).rgb;
+          s/=25.;
+          c=mix(c,s,be*(1.-smoothstep(.06,.22,length(s-c))));
+        }
+        c=(c-.5)*co+.5; c*=br;
+        float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,sa);
+        c+=vec3(.08,.02,-.08)*ca + vec3(.06,-.03,.03)*ro;
+        vec3 sp=vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131)));
+        gl_FragColor=vec4(clamp(mix(c,sp,se),0.,1.),1.);
+      }`));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    gl.useProgram(prog);
+    const buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(prog, 'p');
+    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+    const u = {}; ['px', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
+
+    // video oculto con la cámara cruda (iPhone necesita que esté en la página)
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
+    v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+    const pista = c.captureStream(24).getVideoTracks()[0];
+    let params = {}, vivo = true;
+
+    function cuadro() {
+      if (!vivo) return;
+      if (v.readyState >= 2 && v.videoWidth) {
+        const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
+        const w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
+        gl.uniform2f(u.px, 1 / w, 1 / h);
+        const d = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, ...params };
+        Object.keys(d).forEach(k2 => gl.uniform1f(u[k2], d[k2]));
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+      if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(cuadro); else requestAnimationFrame(cuadro);
+    }
+    return {
+      pista,
+      fuente(t) { if (!v.srcObject || v.srcObject.getVideoTracks()[0] !== t) { v.srcObject = new MediaStream([t]); v.play().catch(() => {}); } },
+      ajustar(p) { params = p || {}; },
+      arrancar() { cuadro(); },
+      parar() { vivo = false; pista.stop(); v.srcObject = null; v.remove(); },
+    };
+  }
+
+  // Lo que se envía: la cámara tal cual, o pasada por el filtro
+  function salida() {
+    const f = FILTROS.find(x => x.id === filtro);
+    if (!f || !f.p) { if (motor) { motor.parar(); motor = null; } return cruda; }
+    if (!motor) {
+      motor = crearMotor();
+      if (!motor) { filtro = 'normal'; aviso('Este teléfono no permite filtros', 3000); return cruda; }
+      motor.fuente(cruda.getVideoTracks()[0]); motor.ajustar(f.p); motor.arrancar();
+    } else { motor.fuente(cruda.getVideoTracks()[0]); motor.ajustar(f.p); }
+    return new MediaStream([motor.pista, ...cruda.getAudioTracks()]);
+  }
+  function usarCamara(nueva) {
+    const vieja = cruda;
+    cruda = nueva;
+    ponerFlujo(salida());
+    if (vieja && vieja !== nueva) vieja.getTracks().forEach(t => t.stop());
+  }
+  function elegirFiltro(id) {
+    filtro = id;
+    try { localStorage.setItem('pm_envivo_filtro', id); } catch (e) {}
+    if (cruda) ponerFlujo(salida());
+    pintarFiltros();
+  }
+  function pintarFiltros() {
+    $('filtrosLista').innerHTML = FILTROS.map(f => `<button type="button" class="filtro${f.id === filtro ? ' on' : ''}" data-f="${f.id}"><span style="background:${f.fondo}">${f.ico}</span>${f.nombre}</button>`).join('');
+    $('btnFiltros').classList.toggle('activo', filtro !== 'normal');
+  }
+  $('btnFiltros').onclick = () => { pintarFiltros(); $('filtros').classList.toggle('on'); };
+  $('filtrosCerrar').onclick = () => $('filtros').classList.remove('on');
+  $('filtrosLista').onclick = e => { const b = e.target.closest('[data-f]'); if (b) elegirFiltro(b.dataset.f); };
+  pintarFiltros();
 
   function ponerFlujo(nuevo) {
     const anterior = flujo;
@@ -424,14 +587,16 @@
     nuevo.getAudioTracks().forEach(t => t.enabled = micOn);
     const v = $('cam');
     v.srcObject = nuevo;
-    v.classList.toggle('espejo', camara === 'user');
+    v.classList.toggle('espejo', camara === 'user' && !simulada);
     v.play().catch(() => {});
     // Las clientas conectadas pasan a ver la nueva cámara sin reconectarse
     clientas.forEach(({ pc }) => pc.getSenders().forEach(s => {
       const t = s.track && nuevo.getTracks().find(x => x.kind === s.track.kind);
       if (t) s.replaceTrack(t).catch(() => {});
     }));
-    if (anterior) anterior.getTracks().forEach(t => t.stop());
+    if (anterior) anterior.getTracks().forEach(t => {
+      if (!nuevo.getTracks().includes(t) && !(cruda && cruda.getTracks().includes(t)) && !(motor && motor.pista === t)) t.stop();
+    });
   }
 
   // Solo con ?envivo_prueba y sin cámara: una imagen animada y un tono suave
@@ -476,6 +641,8 @@
       await terminar();
     } else {
       if (flujo) flujo.getTracks().forEach(t => t.stop());
+      if (cruda) cruda.getTracks().forEach(t => t.stop());
+      if (motor) { motor.parar(); motor = null; }
       if (new URLSearchParams(location.search).has('desde_catalogo')) {   // abierta desde el botón del catálogo
         if (window.opener && !window.opener.closed) { window.close(); return; }
         location.href = './' + (PRUEBA ? '?envivo_prueba' : ''); return;
@@ -516,6 +683,7 @@
       s.docChanges().forEach(c => {
         if (c.type === 'removed') { soltarClienta(c.doc.id); return; }
         const d = c.doc.data();
+        if (c.type === 'modified' && clientas.has(c.doc.id) && d.nombre) { clientas.get(c.doc.id).nombre = d.nombre; pintarConectadas(); }
         if (d.offer && !d.answer && !clientas.has(c.doc.id)) atender(c.doc.id, d);
       });
     }, e => console.warn('[En vivo] espectadores:', e)));
@@ -596,14 +764,16 @@
     clientas.set(id, { pc, nombre: d.nombre || '' });
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
-      if (s === 'connected') limitarCalidad(pc);
+      if (s === 'connected') { limitarCalidad(pc); const c = clientas.get(id); if (c && !c.conectadaDesde) c.conectadaDesde = Date.now(); publicarConteo(); }
       if (s === 'failed' || s === 'closed') soltarClienta(id);
       if (s === 'disconnected') setTimeout(() => { if (pc.connectionState === 'disconnected') soltarClienta(id); }, 8000);
     };
     try {
-      await pc.setRemoteDescription({ type: 'offer', sdp: d.offer });
+      // La oferta de la clienta se ajusta para que el teléfono de la tienda envíe la voz a 64 kbps
+      await pc.setRemoteDescription({ type: 'offer', sdp: mejorarVoz(d.offer) });
       flujo.getTracks().forEach(t => pc.addTrack(t, flujo));   // después de la oferta: reutiliza sus canales
-      await pc.setLocalDescription(await pc.createAnswer());
+      const resp = await pc.createAnswer();
+      await pc.setLocalDescription({ type: 'answer', sdp: mejorarVoz(resp.sdp) });
       await esperarIce(pc, 4000);
       if (!clientas.has(id)) return;
       await db.collection(NS + '_sesiones').doc(sesion).collection('espectadores').doc(id).update({ answer: pc.localDescription.sdp });
@@ -615,12 +785,25 @@
 
   function limitarCalidad(pc) {
     pc.getSenders().forEach(s => {
-      if (!s.track || s.track.kind !== 'video') return;
+      if (!s.track) return;
       const p = s.getParameters();
       if (!p.encodings || !p.encodings.length) p.encodings = [{}];
-      p.encodings[0].maxBitrate = MAX_BITRATE;
+      // video limitado para que alcance a varias clientas; voz con más calidad (64 kbps, como música)
+      if (s.track.kind === 'video') p.encodings[0].maxBitrate = MAX_BITRATE;
+      else { p.encodings[0].maxBitrate = 64000; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; }
       s.setParameters(p).catch(() => {});
     });
+  }
+
+  // Opus con más calidad de voz: 64 kbps y sin cortar en los silencios
+  function mejorarVoz(sdp) {
+    const m = sdp.match(/a=rtpmap:(\d+) opus\/48000[^\r\n]*/i);
+    if (!m) return sdp;
+    const pt = m[1];
+    const re = new RegExp('a=fmtp:' + pt + ' ([^\\r\\n]*)');
+    const extra = 'maxaveragebitrate=64000;usedtx=0;useinbandfec=1';
+    if (re.test(sdp)) return sdp.replace(re, (todo, prm) => 'a=fmtp:' + pt + ' ' + prm.split(';').filter(x => !/^(maxaveragebitrate|usedtx|useinbandfec)=/.test(x)).concat(extra).join(';'));
+    return sdp.replace(m[0], m[0] + '\r\na=fmtp:' + pt + ' ' + extra);
   }
 
   function soltarClienta(id) {
@@ -628,6 +811,7 @@
     if (!c) return;
     clientas.delete(id);
     try { c.pc.close(); } catch (e) {}
+    pintarConectadas();
   }
 
   function conectadas() {
@@ -639,7 +823,31 @@
     const n = conectadas();
     $('vistas').textContent = '👁 ' + n;
     if (n !== ultimoConteo) { ultimoConteo = n; estadoRef.update({ espectadores: n }).catch(() => {}); }
+    pintarConectadas();
   }
+
+  // ── Quién está conectada (al tocar el 👁) ──────────────────────────
+  function haceCuanto(ms) {
+    const m = Math.floor((Date.now() - ms) / 60000);
+    return m < 1 ? 'recién entró' : m === 1 ? 'hace 1 min' : m < 60 ? 'hace ' + m + ' min' : 'hace ' + Math.floor(m / 60) + ' h ' + (m % 60) + ' min';
+  }
+  function pintarConectadas() {
+    if (!$('conectadas').classList.contains('on')) return;
+    const lista = [...clientas.values()].sort((a, b) => (a.conectadaDesde || 9e15) - (b.conectadaDesde || 9e15));
+    const n = lista.filter(c => c.pc.connectionState === 'connected').length;
+    $('conTitulo').textContent = n === 1 ? '1 persona viéndote' : n + ' personas viéndote';
+    const sinNombre = lista.filter(c => !c.nombre).length;
+    $('conNota').textContent = sinNombre ? 'Las que aparecen como «Invitada» aún no escriben su nombre; aparece cuando comentan o piden algo.' : '';
+    $('conLista').innerHTML = lista.length ? lista.map(c => {
+      const ok = c.pc.connectionState === 'connected';
+      const nom = c.nombre || 'Invitada';
+      return `<div class="con-fila${ok ? '' : ' conectando'}"><span class="con-ini">${esc(nom.charAt(0).toUpperCase())}</span>
+        <div><b>${esc(nom)}</b><small>${ok ? haceCuanto(c.conectadaDesde || Date.now()) : 'conectándose…'}</small></div><i></i></div>`;
+    }).join('') : '<div class="vacio">Todavía no hay nadie conectado. Comparte el enlace con ↗ para invitar.</div>';
+  }
+  $('vistas').onclick = () => { $('conectadas').classList.add('on'); pintarConectadas(); };
+  $('conCerrar').onclick = () => $('conectadas').classList.remove('on');
+  setInterval(pintarConectadas, 20000);
 
   // ── Comentarios ─────────────────────────────────────────────────────
   function pintarComentario(c) {
@@ -726,10 +934,16 @@
     }
     $('hoja').classList.remove('on');
     pintarLista();
-    if (!enVivo) { if (p) aviso('Se mostrará a las clientas cuando inicies el en vivo'); return; }
+    clearTimeout(quitarPiezaTimer);
+    $('destacado').classList.remove('cuenta'); void $('destacado').offsetWidth;
+    if (!enVivo) { if (p) aviso('Se mostrará 5 segundos a las clientas cuando inicies el en vivo'); return; }
+    if (p) {
+      $('destacado').classList.add('cuenta');   // barrita que se vacía en 5 s
+      quitarPiezaTimer = setTimeout(() => { if (destacadoId === p.id) destacar(null); }, DURA_PIEZA);
+    }
     // Fotos guardadas como texto (base64) muy pesadas no se copian: la clienta la toma de su catálogo
     const foto = p && p.photo && !(p.photo.startsWith('data:') && p.photo.length > 150000) ? p.photo : '';
-    try { await estadoRef.update({ producto: p ? { id: p.id, name: p.name, price: p.price, photo: foto } : null }); }
+    try { await estadoRef.update({ producto: p ? { id: p.id, name: p.name, price: p.price, photo: foto, ms: Date.now(), dura: DURA_PIEZA } : null }); }
     catch (e) { aviso('No se pudo mostrar la pieza'); }
   }
 })();
