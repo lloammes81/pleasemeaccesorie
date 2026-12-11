@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="robots" content="noindex, nofollow">
+<title>Pleaseme · Transmitir en vivo</title>
+<link rel="icon" href="pleaseme.png">
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #000; color: #fff; font-family: 'Montserrat', -apple-system, 'Segoe UI', sans-serif; overflow: hidden; }
+  button { font-family: inherit; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  .oculto { display: none !important; }
+
+  /* Entrada */
+  #login { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 24px; background: radial-gradient(circle at 50% 30%, #1d1810, #070604 70%); z-index: 50; }
+  #login form { width: min(340px, 100%); display: flex; flex-direction: column; gap: 14px; text-align: center; }
+  #login img { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 4px; border: 2px solid rgba(232,197,110,.6); object-fit: cover; background: #110e08; }
+  #login h1 { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 28px; color: #e8c56e; }
+  #login p { font-size: 13px; opacity: .7; }
+  #login input { border: 1px solid rgba(232,197,110,.35); border-radius: 10px; background: rgba(0,0,0,.4); color: #fff; padding: 13px 14px; font-size: 16px; outline: none; text-align: center; }
+  #login .err { min-height: 18px; color: #ff9a9a; font-size: 12px; }
+
+  /* Escenario vertical */
+  #stage { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: calc(100vh * 9 / 16); overflow: hidden; background: #0a0804; }
+  #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #cam.espejo { transform: scaleX(-1); }
+  .sombra-top { position: absolute; left: 0; right: 0; top: 0; height: 150px; background: linear-gradient(rgba(0,0,0,.6), transparent); pointer-events: none; }
+  .sombra-bot { position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, rgba(0,0,0,.7)); pointer-events: none; }
+
+  .top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill { padding: 5px 11px; border-radius: 999px; background: rgba(0,0,0,.45); font-size: 12px; font-weight: 600; }
+  .tag { background: #ff3b5c; padding: 4px 8px; border-radius: 5px; font-size: 11px; font-weight: 700; letter-spacing: 1.5px; }
+  .tag.prev { background: rgba(255,255,255,.2); }
+  .salir { margin-left: auto; border: none; border-radius: 999px; padding: 8px 14px; background: rgba(0,0,0,.45); color: #fff; font-size: 12px; font-weight: 600; }
+  .salir.fin { background: #ff3b5c; }
+
+  .lado { position: absolute; right: 10px; top: calc(70px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 14px; }
+  .lado button { width: 50px; height: 50px; border-radius: 50%; border: none; background: rgba(0,0,0,.45); color: #fff; font-size: 21px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; line-height: 1; }
+  .lado button small { font-size: 8.5px; font-weight: 600; margin-top: 3px; letter-spacing: .3px; }
+  .lado button.apagado { background: rgba(255,59,92,.75); }
+
+  /* Antes de empezar */
+  #previa { position: absolute; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
+  #previa input { border: 1px solid rgba(255,255,255,.25); border-radius: 12px; background: rgba(0,0,0,.5); color: #fff; padding: 13px 14px; font-size: 16px; outline: none; }
+  #previa input::placeholder { color: rgba(255,255,255,.55); }
+  .btn-oro { border: none; border-radius: 12px; padding: 15px; background: linear-gradient(135deg, #b48226, #f0d880); color: #1a1206; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
+  .btn-vivo { border: none; border-radius: 12px; padding: 16px; background: #ff3b5c; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: 1px; box-shadow: 0 8px 24px rgba(255,59,92,.4); }
+  .nota { font-size: 11.5px; line-height: 1.5; opacity: .75; text-align: center; }
+
+  /* En vivo */
+  #comentarios { position: absolute; left: 10px; right: 74px; bottom: calc(70px + env(safe-area-inset-bottom)); max-height: 38vh; overflow: hidden; display: flex; flex-direction: column;
+    justify-content: flex-end; gap: 6px; -webkit-mask-image: linear-gradient(transparent, #000 25%); mask-image: linear-gradient(transparent, #000 25%); }
+  #stage.con-prod #comentarios { bottom: calc(150px + env(safe-area-inset-bottom)); max-height: 30vh; }
+  .com { align-self: flex-start; max-width: 100%; padding: 6px 11px; border-radius: 14px; background: rgba(0,0,0,.42); font-size: 14px; line-height: 1.35; word-wrap: break-word; animation: entra .3s ease; }
+  .com b { color: #e8c56e; font-weight: 600; margin-right: 5px; }
+  .com.pedido { background: linear-gradient(90deg, rgba(201,151,58,.8), rgba(201,151,58,.35)); font-weight: 600; }
+  .com.pedido b { color: #fff; }
+  .com.tienda { background: rgba(255,59,92,.5); }
+  .com.tienda b { color: #fff; }
+  @keyframes entra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  #destacado { position: absolute; left: 10px; right: 74px; bottom: calc(68px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 10px; padding: 8px;
+    border-radius: 12px; background: rgba(20,16,10,.88); border: 1px solid rgba(232,197,110,.6); }
+  #stage.con-prod #destacado { display: flex; }
+  #stage:not(.vivo) #destacado { bottom: calc(14px + var(--alto-previa, 190px) + env(safe-area-inset-bottom)); }
+  #destacado img { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: #1a140a; }
+  #destacado div { flex: 1; min-width: 0; }
+  #destacado small { display: block; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c56e; }
+  #destacado b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #destacado span { font-weight: 700; color: #f0d880; }
+  #destacado button { border: 1px solid rgba(255,255,255,.3); border-radius: 8px; background: none; color: #fff; padding: 8px 10px; font-size: 12px; }
+  #barra { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+  #barra input { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: rgba(0,0,0,.45); color: #fff; padding: 11px 16px; font-size: 16px; outline: none; }
+  #barra button { border: none; border-radius: 999px; padding: 0 16px; background: #ff3b5c; color: #fff; font-weight: 700; font-size: 13px; }
+  .corazon { position: absolute; right: 24px; bottom: calc(160px + env(safe-area-inset-bottom)); font-size: 28px; pointer-events: none; animation: sube 2.4s ease-out forwards; }
+  @keyframes sube { 0% { opacity: 0; transform: scale(.5); } 12% { opacity: 1; transform: translateY(-20px) scale(1.15); } 100% { opacity: 0; transform: translate(var(--dx, -30px), -300px) scale(.9); } }
+
+  /* Hoja de productos */
+  #hoja { position: absolute; left: 0; right: 0; bottom: 0; height: 72%; display: flex; flex-direction: column; background: #16110a; border-top: 1px solid rgba(232,197,110,.4);
+    border-radius: 18px 18px 0 0; transform: translateY(105%); transition: transform .3s ease; z-index: 10; }
+  #hoja.on { transform: none; }
+  .hoja-cab { display: flex; align-items: center; gap: 10px; padding: 14px 14px 10px; }
+  .hoja-cab b { color: #e8c56e; font-size: 15px; flex: 1; }
+  .hoja-cab button { border: none; background: rgba(255,255,255,.08); color: #fff; width: 34px; height: 34px; border-radius: 50%; font-size: 18px; }
+  #buscar { margin: 0 14px 10px; border: 1px solid rgba(232,197,110,.3); border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; padding: 11px 13px; font-size: 16px; outline: none; }
+  #cats { display: flex; gap: 6px; overflow-x: auto; padding: 0 14px 10px; scrollbar-width: none; }
+  #cats button { flex-shrink: 0; border: 1px solid rgba(232,197,110,.3); border-radius: 999px; background: none; color: #f0e6d0; padding: 6px 12px; font-size: 12px; }
+  #cats button.on { background: #e8c56e; color: #1a1206; border-color: #e8c56e; }
+  #lista { flex: 1; overflow-y: auto; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-content: start; grid-auto-rows: max-content; }
+  .prod { border: 1px solid rgba(232,197,110,.18); border-radius: 10px; background: rgba(255,255,255,.03); color: #fff; padding: 0 0 6px; text-align: left; }
+  .prod.on { border-color: #ff3b5c; box-shadow: 0 0 0 2px #ff3b5c; }
+  .prod img, .prod .sinfoto { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #1a140a; border-radius: 9px 9px 0 0; }
+  .prod b { display: block; font-size: 11px; font-weight: 500; padding: 5px 6px 0; line-height: 1.25; height: 33px; overflow: hidden; }
+  .prod span { display: block; font-size: 12px; font-weight: 700; color: #f0d880; padding: 2px 6px 0; }
+  .prod.agotado { opacity: .45; }
+  .vacio { grid-column: 1 / -1; text-align: center; opacity: .6; font-size: 13px; padding: 30px 0; }
+
+  #aviso { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 11px 18px; border-radius: 14px; background: rgba(0,0,0,.8); border: 1px solid rgba(232,197,110,.6);
+    color: #f0d880; font-size: 13px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 20; }
+  #aviso.on { opacity: 1; }
+  #ajustes { position: absolute; left: 0; right: 0; bottom: 0; max-height: 88%; display: flex; flex-direction: column; background: #16110a; border-top: 1px solid rgba(232,197,110,.4);
+    border-radius: 18px 18px 0 0; transform: translateY(105%); transition: transform .3s ease; z-index: 11; }
+  #ajustes.on { transform: none; }
+  .ajustes-cuerpo { overflow-y: auto; padding: 0 16px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; font-size: 13px; line-height: 1.55; }
+  .ajustes-cuerpo ol { padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+  .ajustes-cuerpo a { color: #e8c56e; }
+  .ajustes-cuerpo code { font-size: 11px; color: #f0d880; word-break: break-all; }
+  #turnUrl { border: 1px solid rgba(232,197,110,.3); border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; padding: 12px 13px; font-size: 14px; outline: none; }
+  .turn-estado { min-height: 18px; font-size: 12.5px; opacity: .85; }
+  .turn-estado.ok { color: #8cf0d3; opacity: 1; }
+  .turn-estado.err { color: #ff9a9a; opacity: 1; }
+  .turn-estado.aviso { color: #f0c46e; opacity: 1; }
+  .turn-quitar { border: 1px solid rgba(255,120,120,.4); border-radius: 12px; background: none; color: #ff9a9a; padding: 12px; font-size: 13px; }
+  #sinCamara { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center; font-size: 14px; line-height: 1.5; }
+</style>
+</head>
+<body>
+
+<div id="login">
+  <form id="loginForm" autocomplete="off">
+    <img src="pleaseme.png" alt="" onerror="this.style.visibility='hidden'">
+    <h1>Transmitir en vivo</h1>
+    <p>Entra con la contraseña del panel de administración.</p>
+    <input type="password" id="clave" placeholder="Contraseña" autocomplete="current-password">
+    <div class="err" id="loginErr"></div>
+    <button class="btn-oro" type="submit" id="loginBtn">Entrar</button>
+  </form>
+</div>
+
+<div id="stage" class="oculto">
+  <video id="cam" playsinline autoplay muted class="espejo"></video>
+  <div id="sinCamara" class="oculto"></div>
+  <div class="sombra-top"></div><div class="sombra-bot"></div>
+
+  <div class="top">
+    <span class="tag prev" id="tag">VISTA PREVIA</span>
+    <span class="pill oculto" id="reloj">00:00</span>
+    <span class="pill oculto" id="vistas">👁 0</span>
+    <span class="pill oculto" id="corazones">❤️ 0</span>
+    <button class="salir" type="button" id="btnSalir">Salir</button>
+  </div>
+
+  <div class="lado">
+    <button type="button" id="btnGirar">🔄<small>Girar</small></button>
+    <button type="button" id="btnMic">🎙️<small>Micrófono</small></button>
+    <button type="button" id="btnProductos">💍<small>Mostrar</small></button>
+    <button type="button" id="btnCompartir">↗<small>Compartir</small></button>
+    <button type="button" id="btnAjustes">⚙️<small>Ajustes</small></button>
+  </div>
+
+  <div id="previa">
+    <input id="titulo" maxlength="60" placeholder="Título del en vivo (ej. Nuevos aretes de temporada)">
+    <button class="btn-vivo" type="button" id="btnIniciar">● Iniciar EN VIVO</button>
+    <p class="nota">Las clientas que tengan el catálogo abierto verán el botón «¡Estamos en vivo!». Mantén esta pantalla abierta y el teléfono conectado a Wi-Fi mientras transmites.</p>
+  </div>
+
+  <div id="comentarios" class="oculto"></div>
+  <div id="destacado">
+    <img id="destImg" alt="">
+    <div><small>Mostrando ahora</small><b id="destNom"></b><span id="destPrecio"></span></div>
+    <button type="button" id="destQuitar">Quitar</button>
+  </div>
+  <form id="barra" class="oculto" autocomplete="off">
+    <input id="miComentario" maxlength="150" placeholder="Escribe a tus clientas…" enterkeyhint="send">
+    <button type="submit">Enviar</button>
+  </form>
+
+  <div id="hoja">
+    <div class="hoja-cab"><b>Mostrar una pieza</b><button type="button" id="hojaCerrar">×</button></div>
+    <input id="buscar" placeholder="Buscar por nombre…">
+    <div id="cats"></div>
+    <div id="lista"><div class="vacio">Cargando piezas…</div></div>
+  </div>
+
+  <div id="ajustes">
+    <div class="hoja-cab"><b>Conexión con datos móviles</b><button type="button" id="ajustesCerrar">×</button></div>
+    <div class="ajustes-cuerpo">
+      <p>Un <b>servidor TURN</b> hace de puente para las clientas que te ven con datos móviles. Se usa el servicio de Metered:</p>
+      <ol>
+        <li>Crea una cuenta en <a href="https://www.metered.ca/stun-turn" target="_blank" rel="noopener">metered.ca</a> (tiene plan gratis).</li>
+        <li>En su panel entra a <b>TURN Server</b> y copia el enlace de la API de credenciales. Se ve así:<br><code>https://TU-APP.metered.live/api/v1/turn/credentials?apiKey=…</code></li>
+        <li>Pégalo aquí abajo y toca <b>Probar y guardar</b>.</li>
+      </ol>
+      <input id="turnUrl" placeholder="https://….metered.live/api/v1/turn/credentials?apiKey=…" autocomplete="off" spellcheck="false">
+      <div class="turn-estado" id="turnEstado"></div>
+      <button class="btn-oro" type="button" id="turnGuardar">Probar y guardar</button>
+      <button class="turn-quitar oculto" type="button" id="turnQuitar">Quitar servidor TURN</button>
+      <p class="nota">El puente solo se usa cuando la conexión directa no pasa, y cada hora de video por clienta gasta unos 400 MB de tu plan de Metered.</p>
+    </div>
+  </div>
+
+  <div id="aviso"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const PARAMS = new URLSearchParams(location.search);
+  const PRUEBA = PARAMS.has('envivo_prueba');
+  const NS = PRUEBA ? 'envivo_prueba' : 'envivo';
+  const CLAVE_POR_DEFECTO = 'pleaseme2024';   // la misma que usa admin.html si no hay una guardada
+  const ICE_POR_DEFECTO = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  const MAX_BITRATE = 900000;   // ~0.9 Mbps por clienta
+  const $ = id => document.getElementById(id);
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  firebase.initializeApp({
+    apiKey: 'AIzaSyCqer7Y1lA9ciISWJ7FogszjGgZ8CCpTDg',
+    authDomain: 'pleasemecatalogo.firebaseapp.com',
+    projectId: 'pleasemecatalogo',
+    storageBucket: 'pleasemecatalogo.firebasestorage.app',
+    messagingSenderId: '1003192303604',
+    appId: '1:1003192303604:web:bfd1b608f1807af3e8c3a1'
+  });
+  const db = firebase.firestore();
+  const FV = firebase.firestore.FieldValue;
+  const estadoRef = db.collection(NS).doc('estado');
+
+  let flujo = null, camara = 'user', micOn = true, iceServers = ICE_POR_DEFECTO;
+  let sesion = null, inicio = 0, enVivo = false;
+  const clientas = new Map();   // id → { pc, nombre }
+  let desuscribir = [], latidoTimer = null, relojTimer = null, conteoTimer = null, ultimoConteo = -1;
+  let productos = [], catActiva = '', destacadoId = null, ultimoCorazones = null, wakeLock = null, avisoTimer = null;
+
+  function aviso(txt, ms) {
+    const a = $('aviso');
+    a.textContent = txt; a.classList.add('on');
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(() => a.classList.remove('on'), ms || 2200);
+  }
+
+  // ── Servidores STUN/TURN ────────────────────────────────────────────
+  // config/envivo_ice → { credencialesUrl }: el enlace de Metered que devuelve sus servidores
+  // (STUN + TURN con usuario y clave). El TURN hace de puente cuando la clienta está con datos
+  // móviles y la conexión directa no pasa. Sin enlace se usan solo los STUN gratuitos.
+  async function traerTurn(url) {
+    let r;
+    try { r = await fetch(url, { cache: 'no-store' }); }
+    catch (e) { throw new Error('no se pudo abrir el enlace, revisa que esté bien copiado'); }
+    if (!r.ok) throw new Error('El enlace respondió ' + r.status);
+    const lista = await r.json();
+    if (!Array.isArray(lista) || !lista.length) throw new Error('El enlace no devolvió servidores');
+    return lista;
+  }
+  async function resolverIce() {
+    let cfg = {};
+    try { const d = await db.collection('config').doc('envivo_ice').get(); if (d.exists) cfg = d.data() || {}; } catch (e) {}
+    if (cfg.credencialesUrl) {
+      try { return { servidores: [{ urls: 'stun:stun.l.google.com:19302' }].concat(await traerTurn(cfg.credencialesUrl)), url: cfg.credencialesUrl, turn: true }; }
+      catch (e) { console.warn('[En vivo] Credenciales TURN:', e); return { servidores: ICE_POR_DEFECTO, url: cfg.credencialesUrl, turn: false, error: e.message }; }
+    }
+    if (Array.isArray(cfg.iceServers) && cfg.iceServers.length) return { servidores: ICE_POR_DEFECTO.concat(cfg.iceServers), url: '', turn: true };
+    return { servidores: ICE_POR_DEFECTO, url: '', turn: false };
+  }
+
+  // Comprueba que el TURN da un camino de relevo (el que usan los datos móviles)
+  async function probarRelevo(servidores) {
+    const pc = new RTCPeerConnection({ iceServers: servidores, iceTransportPolicy: 'relay' });
+    let relevo = false;
+    pc.onicecandidate = e => { if (e.candidate && / typ relay /.test(e.candidate.candidate)) relevo = true; };
+    pc.createDataChannel('prueba');
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(listo => {
+      const t = setTimeout(listo, 6000);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); listo(); } });
+    });
+    pc.close();
+    return relevo;
+  }
+
+  async function abrirAjustes() {
+    $('ajustes').classList.add('on');
+    const est = $('turnEstado');
+    est.className = 'turn-estado'; est.textContent = 'Revisando…';
+    const r = await resolverIce();
+    $('turnUrl').value = r.url || '';
+    $('turnQuitar').classList.toggle('oculto', !r.url);
+    if (!r.url) { est.className = 'turn-estado aviso'; est.textContent = 'Sin servidor TURN: algunas clientas con datos móviles no podrán conectarse.'; return; }
+    if (r.error) { est.className = 'turn-estado err'; est.textContent = 'El enlace guardado falla: ' + r.error; return; }
+    est.textContent = 'Probando el servidor…';
+    const ok = await probarRelevo(r.servidores).catch(() => false);
+    est.className = 'turn-estado ' + (ok ? 'ok' : 'err');
+    est.textContent = ok ? '✓ Servidor TURN activo: las clientas con datos móviles pueden conectarse.' : 'El servidor TURN no respondió. Revisa el enlace o tu cuenta de Metered.';
+  }
+
+  async function guardarTurn() {
+    const url = $('turnUrl').value.trim();
+    const est = $('turnEstado'), btn = $('turnGuardar');
+    if (!/^https:\/\/[^\s]+\/api\/v1\/turn\/credentials\?apiKey=[^\s&]+/.test(url)) {
+      est.className = 'turn-estado err';
+      est.textContent = 'Pega el enlace completo de Metered: empieza con https:// y contiene /api/v1/turn/credentials?apiKey=';
+      return;
+    }
+    btn.disabled = true;
+    est.className = 'turn-estado'; est.textContent = 'Probando el servidor…';
+    try {
+      const servidores = [{ urls: 'stun:stun.l.google.com:19302' }].concat(await traerTurn(url));
+      if (!(await probarRelevo(servidores))) throw new Error('el servidor no dio un camino de relevo');
+      await db.collection('config').doc('envivo_ice').set({ credencialesUrl: url, actualizado: Date.now() });
+      iceServers = servidores;   // las próximas clientas ya conectan con TURN
+      est.className = 'turn-estado ok';
+      est.textContent = '✓ Guardado y probado. Las clientas con datos móviles ya pueden conectarse.';
+      $('turnQuitar').classList.remove('oculto');
+    } catch (e) {
+      est.className = 'turn-estado err';
+      est.textContent = 'No se guardó: ' + e.message;
+    }
+    btn.disabled = false;
+  }
+
+  async function quitarTurn() {
+    if (!confirm('¿Quitar el servidor TURN? Algunas clientas con datos móviles no podrán conectarse.')) return;
+    try { await db.collection('config').doc('envivo_ice').delete(); } catch (e) {}
+    iceServers = ICE_POR_DEFECTO;
+    abrirAjustes();
+  }
+
+  $('btnAjustes').onclick = abrirAjustes;
+
+  // Compartir el enlace del en vivo (estados de WhatsApp, Instagram, grupos…)
+  $('btnCompartir').onclick = async () => {
+    const base = location.href.replace(/envivo\.html.*$/, '');
+    const url = base + (PRUEBA ? '?envivo_prueba&envivo=1' : '?envivo=1');
+    const titulo = $('titulo').value.trim();
+    const texto = '🔴 ¡Estamos en vivo' + (titulo ? ' «' + titulo + '»' : '') + '! Entra a ver las piezas en directo 💛';
+    try {
+      if (navigator.share) { await navigator.share({ title: 'Pleaseme en vivo', text: texto, url }); return; }
+    } catch (e) { if (e.name === 'AbortError') return; }
+    window.open('https://wa.me/?text=' + encodeURIComponent(texto + '\n' + url), '_blank');
+  };
+  $('ajustesCerrar').onclick = () => $('ajustes').classList.remove('on');
+  $('turnGuardar').onclick = guardarTurn;
+  $('turnQuitar').onclick = quitarTurn;
+
+  // ── Entrada con la contraseña del admin ─────────────────────────────
+  $('loginForm').onsubmit = async e => {
+    e.preventDefault();
+    const btn = $('loginBtn');
+    btn.disabled = true; btn.textContent = 'Verificando…';
+    let clave = CLAVE_POR_DEFECTO;
+    try { const d = await db.collection('config').doc('admin_auth').get(); if (d.exists && d.data().password_hash) clave = d.data().password_hash; } catch (err) {}
+    btn.disabled = false; btn.textContent = 'Entrar';
+    if ($('clave').value !== clave) { $('loginErr').textContent = 'Contraseña incorrecta'; return; }
+    sessionStorage.setItem('pm_envivo_auth', '1');
+    entrar();
+  };
+  // En la computadora de desarrollo (localhost) el modo prueba entra sin contraseña
+  const PRUEBA_LOCAL = PRUEBA && ['localhost', '127.0.0.1'].includes(location.hostname);
+  // Quien ya entró al panel de administración (misma pestaña) no vuelve a escribir la contraseña
+  const DESDE_ADMIN = sessionStorage.getItem('pm_auth') === '1';
+  if (sessionStorage.getItem('pm_envivo_auth') === '1' || DESDE_ADMIN || PRUEBA_LOCAL) entrar();
+
+  async function entrar() {
+    $('login').classList.add('oculto');
+    $('stage').classList.remove('oculto');
+    iceServers = (await resolverIce()).servidores;
+    await encenderCamara();
+    cargarProductos();
+    revisarVivoAnterior();
+  }
+
+  // Si la página se recargó a mitad de un vivo, se puede retomar la misma sesión
+  async function revisarVivoAnterior() {
+    try {
+      const d = await estadoRef.get();
+      const e = d.exists ? d.data() : null;
+      if (e && e.activo && Date.now() - (Number(e.latido) || 0) < 2 * 60 * 1000) {
+        if (confirm('Hay un en vivo que sigue abierto. ¿Quieres retomarlo?')) {
+          $('titulo').value = e.titulo || '';
+          iniciar(e.sesion, Number(e.inicioMs) || Date.now());
+        } else {
+          await estadoRef.set({ activo: false, finMs: Date.now() }, { merge: true });
+        }
+      }
+    } catch (err) {}
+  }
+
+  // ── Cámara ──────────────────────────────────────────────────────────
+  // Explica en palabras simples por qué no abrió la cámara y qué hacer
+  async function motivoSinCamara(e) {
+    if (!window.isSecureContext || !navigator.mediaDevices) {
+      return 'Esta página se abrió con una dirección que no es segura (' + location.host + '). El navegador solo deja usar la cámara en páginas https, como <b>https://pleasemecatalogo.com/envivo.html</b>.';
+    }
+    const n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') {
+      let bloqueada = false;
+      try { bloqueada = (await navigator.permissions.query({ name: 'camera' })).state === 'denied'; } catch (x) {}
+      return bloqueada
+        ? 'El navegador tiene bloqueada la cámara para esta página. Toca el candado 🔒 junto a la dirección → Permisos → permite <b>Cámara</b> y <b>Micrófono</b>, y recarga.'
+        : 'No se dio permiso para la cámara y el micrófono. Recarga la página y toca <b>Permitir</b> cuando el navegador lo pregunte.';
+    }
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No se encontró una cámara o un micrófono en este equipo. Conecta una cámara o usa tu teléfono.';
+    if (n === 'NotReadableError' || n === 'AbortError') return 'La cámara está ocupada por otra aplicación (WhatsApp, Zoom, otra pestaña…). Ciérrala y recarga la página.';
+    return 'No se pudo abrir la cámara (' + (n || 'error') + '). Recarga la página e inténtalo de nuevo.';
+  }
+
+  async function encenderCamara() {
+    const sc = $('sinCamara');
+    try {
+      if (!navigator.mediaDevices) throw Object.assign(new Error('sin mediaDevices'), { name: 'SecurityError' });
+      const nuevo = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: camara, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 24, max: 30 } },
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      ponerFlujo(nuevo);
+      sc.classList.add('oculto');
+    } catch (e) {
+      if (PRUEBA) { ponerFlujo(flujoDePrueba()); $('cam').classList.remove('espejo'); sc.classList.add('oculto'); aviso('Modo prueba: cámara simulada'); return; }
+      sc.innerHTML = '<div style="font-size:40px">📷</div><div>' + await motivoSinCamara(e) + '</div>';
+      sc.classList.remove('oculto');
+      console.warn('[En vivo] Cámara:', e);
+    }
+  }
+
+  function ponerFlujo(nuevo) {
+    const anterior = flujo;
+    flujo = nuevo;
+    nuevo.getAudioTracks().forEach(t => t.enabled = micOn);
+    const v = $('cam');
+    v.srcObject = nuevo;
+    v.classList.toggle('espejo', camara === 'user');
+    v.play().catch(() => {});
+    // Las clientas conectadas pasan a ver la nueva cámara sin reconectarse
+    clientas.forEach(({ pc }) => pc.getSenders().forEach(s => {
+      const t = s.track && nuevo.getTracks().find(x => x.kind === s.track.kind);
+      if (t) s.replaceTrack(t).catch(() => {});
+    }));
+    if (anterior) anterior.getTracks().forEach(t => t.stop());
+  }
+
+  // Solo con ?envivo_prueba y sin cámara: una imagen animada y un tono suave
+  function flujoDePrueba() {
+    const c = document.createElement('canvas'); c.width = 360; c.height = 640;
+    const g = c.getContext('2d'); let n = 0;
+    setInterval(() => {
+      n++; g.fillStyle = `hsl(${n % 360},45%,18%)`; g.fillRect(0, 0, 360, 640);
+      g.fillStyle = '#e8c56e'; g.font = 'bold 34px sans-serif'; g.textAlign = 'center';
+      g.fillText('PRUEBA EN VIVO', 180, 300); g.font = '26px sans-serif'; g.fillText(new Date().toLocaleTimeString(), 180, 350);
+    }, 100);
+    const s = c.captureStream(15);
+    try {
+      // Una melodía corta cada 4 s para comprobar que a la clienta le llega el sonido
+      const ac = new AudioContext(), dest = ac.createMediaStreamDestination();
+      const nota = (f, t) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.25, t + 0.03); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4);
+        o.connect(g).connect(dest); o.start(t); o.stop(t + 0.45);
+      };
+      setInterval(() => { const t = ac.currentTime + 0.05; [523, 659, 784, 1047].forEach((f, i) => nota(f, t + i * 0.22)); }, 4000);
+      document.addEventListener('pointerdown', () => ac.resume(), { once: false });
+      dest.stream.getAudioTracks().forEach(t => s.addTrack(t));
+    } catch (e) {}
+    return s;
+  }
+
+  $('btnGirar').onclick = async () => { camara = camara === 'user' ? 'environment' : 'user'; await encenderCamara(); };
+  $('btnMic').onclick = () => {
+    micOn = !micOn;
+    if (flujo) flujo.getAudioTracks().forEach(t => t.enabled = micOn);
+    $('btnMic').classList.toggle('apagado', !micOn);
+    $('btnMic').innerHTML = (micOn ? '🎙️' : '🔇') + '<small>' + (micOn ? 'Micrófono' : 'Silencio') + '</small>';
+  };
+
+  // ── Iniciar / terminar ──────────────────────────────────────────────
+  $('btnIniciar').onclick = () => iniciar();
+  $('btnSalir').onclick = async () => {
+    if (enVivo) {
+      if (!confirm('¿Terminar el en vivo? Las clientas verán que terminó.')) return;
+      await terminar();
+    } else {
+      if (flujo) flujo.getTracks().forEach(t => t.stop());
+      if (DESDE_ADMIN) { location.href = 'admin.html'; return; }
+      sessionStorage.removeItem('pm_envivo_auth');
+      location.href = './';
+    }
+  };
+
+  async function iniciar(sesionExistente, inicioExistente) {
+    if (!flujo) { aviso('Primero hay que activar la cámara'); return; }
+    const btn = $('btnIniciar');
+    btn.disabled = true; btn.textContent = 'Iniciando…';
+    const titulo = $('titulo').value.trim();
+    try {
+      sesion = sesionExistente || (Date.now().toString(36) + Math.random().toString(36).slice(2, 7));
+      inicio = inicioExistente || Date.now();
+      if (!sesionExistente) await db.collection(NS + '_sesiones').doc(sesion).set({ titulo, inicioMs: inicio });
+      await estadoRef.set({ activo: true, sesion, titulo, inicioMs: inicio, latido: Date.now(), espectadores: 0,
+        corazones: sesionExistente ? FV.increment(0) : 0, producto: null }, { merge: true });
+    } catch (e) {
+      btn.disabled = false; btn.textContent = '● Iniciar EN VIVO';
+      aviso('No se pudo iniciar: ' + e.message, 5000);
+      return;
+    }
+    enVivo = true;
+    $('previa').classList.add('oculto');
+    $('stage').classList.add('vivo');
+    ['reloj', 'vistas', 'corazones', 'comentarios', 'barra'].forEach(id => $(id).classList.remove('oculto'));
+    $('tag').textContent = 'LIVE'; $('tag').classList.remove('prev');
+    $('btnSalir').textContent = 'Terminar'; $('btnSalir').classList.add('fin');
+
+    const sesRef = db.collection(NS + '_sesiones').doc(sesion);
+    // Cada clienta que abre el vivo deja su oferta; aquí se le responde con el video
+    desuscribir.push(sesRef.collection('espectadores').where('tms', '>', Date.now() - 60000).onSnapshot(s => {
+      s.docChanges().forEach(c => {
+        if (c.type === 'removed') { soltarClienta(c.doc.id); return; }
+        const d = c.doc.data();
+        if (d.offer && !d.answer && !clientas.has(c.doc.id)) atender(c.doc.id, d);
+      });
+    }, e => console.warn('[En vivo] espectadores:', e)));
+    let avisoMostrado = false;
+    desuscribir.push(sesRef.onSnapshot(d => {
+      const a = d.exists && d.data().avisos;
+      if (!a || avisoMostrado) return;
+      avisoMostrado = true;
+      aviso(a.enviados ? `🔔 Aviso enviado a ${a.enviados} ${a.enviados === 1 ? 'clienta' : 'clientas'}` : '🔔 Todavía no hay clientas con avisos activados', 4000);
+    }, () => {}));
+    desuscribir.push(sesRef.collection('comentarios').orderBy('tms').limitToLast(30).onSnapshot(s => {
+      s.docChanges().forEach(c => { if (c.type === 'added') pintarComentario(c.doc.data()); });
+    }, () => {}));
+    desuscribir.push(estadoRef.onSnapshot(d => {
+      const e = d.data() || {};
+      const total = Number(e.corazones) || 0;
+      if (ultimoCorazones !== null && total > ultimoCorazones) for (let i = 0; i < Math.min(total - ultimoCorazones, 12); i++) setTimeout(corazon, i * 160);
+      ultimoCorazones = total;
+      $('corazones').textContent = '❤️ ' + total;
+      if (e.activo === false && enVivo) aviso('El en vivo se cerró desde otro dispositivo', 4000);
+    }, () => {}));
+
+    latidoTimer = setInterval(() => estadoRef.update({ latido: Date.now() }).catch(() => {}), 20000);
+    relojTimer = setInterval(pintarReloj, 1000); pintarReloj();
+    conteoTimer = setInterval(publicarConteo, 4000);
+    pedirPantallaEncendida();
+    if (destacadoId) destacar(destacadoId);   // la pieza elegida en la vista previa
+    aviso('¡Estás en vivo! 🎉');
+  }
+
+  async function terminar() {
+    enVivo = false;
+    desuscribir.forEach(f => f()); desuscribir = [];
+    clearInterval(latidoTimer); clearInterval(relojTimer); clearInterval(conteoTimer);
+    clientas.forEach((_, id) => soltarClienta(id));
+    try { await estadoRef.set({ activo: false, finMs: Date.now(), espectadores: 0, producto: null }, { merge: true }); } catch (e) {}
+    // Limpia las conexiones guardadas (los comentarios se quedan como historial)
+    try {
+      const s = await db.collection(NS + '_sesiones').doc(sesion).collection('espectadores').get();
+      const lotes = [];
+      for (let i = 0; i < s.docs.length; i += 400) { const b = db.batch(); s.docs.slice(i, i + 400).forEach(d => b.delete(d.ref)); lotes.push(b.commit()); }
+      await Promise.all(lotes);
+      await db.collection(NS + '_sesiones').doc(sesion).set({ finMs: Date.now() }, { merge: true });
+    } catch (e) {}
+    if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+    const dur = Math.round((Date.now() - inicio) / 60000);
+    alert('En vivo terminado (' + dur + ' min).');
+    location.reload();
+  }
+
+  window.addEventListener('beforeunload', e => { if (enVivo) { e.preventDefault(); e.returnValue = ''; } });
+
+  function pintarReloj() {
+    const s = Math.floor((Date.now() - inicio) / 1000);
+    const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, ss = s % 60;
+    $('reloj').textContent = (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(ss).padStart(2, '0');
+  }
+
+  async function pedirPantallaEncendida() {
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && enVivo) pedirPantallaEncendida();
+    if (document.visibilityState === 'hidden' && enVivo) console.warn('[En vivo] La página quedó en segundo plano: la cámara puede pausarse');
+  });
+
+  // ── Conexión con cada clienta ───────────────────────────────────────
+  function esperarIce(pc, ms) {
+    return new Promise(listo => {
+      if (pc.iceGatheringState === 'complete') return listo();
+      const t = setTimeout(listo, ms);
+      pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); listo(); } });
+    });
+  }
+
+  async function atender(id, d) {
+    const pc = new RTCPeerConnection({ iceServers });
+    clientas.set(id, { pc, nombre: d.nombre || '' });
+    pc.onconnectionstatechange = () => {
+      const s = pc.connectionState;
+      if (s === 'connected') limitarCalidad(pc);
+      if (s === 'failed' || s === 'closed') soltarClienta(id);
+      if (s === 'disconnected') setTimeout(() => { if (pc.connectionState === 'disconnected') soltarClienta(id); }, 8000);
+    };
+    try {
+      await pc.setRemoteDescription({ type: 'offer', sdp: d.offer });
+      flujo.getTracks().forEach(t => pc.addTrack(t, flujo));   // después de la oferta: reutiliza sus canales
+      await pc.setLocalDescription(await pc.createAnswer());
+      await esperarIce(pc, 4000);
+      if (!clientas.has(id)) return;
+      await db.collection(NS + '_sesiones').doc(sesion).collection('espectadores').doc(id).update({ answer: pc.localDescription.sdp });
+    } catch (e) {
+      console.warn('[En vivo] No se pudo atender a una clienta:', e);
+      soltarClienta(id);
+    }
+  }
+
+  function limitarCalidad(pc) {
+    pc.getSenders().forEach(s => {
+      if (!s.track || s.track.kind !== 'video') return;
+      const p = s.getParameters();
+      if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+      p.encodings[0].maxBitrate = MAX_BITRATE;
+      s.setParameters(p).catch(() => {});
+    });
+  }
+
+  function soltarClienta(id) {
+    const c = clientas.get(id);
+    if (!c) return;
+    clientas.delete(id);
+    try { c.pc.close(); } catch (e) {}
+  }
+
+  function conectadas() {
+    let n = 0;
+    clientas.forEach(({ pc }) => { if (pc.connectionState === 'connected') n++; });
+    return n;
+  }
+  function publicarConteo() {
+    const n = conectadas();
+    $('vistas').textContent = '👁 ' + n;
+    if (n !== ultimoConteo) { ultimoConteo = n; estadoRef.update({ espectadores: n }).catch(() => {}); }
+  }
+
+  // ── Comentarios ─────────────────────────────────────────────────────
+  function pintarComentario(c) {
+    const caja = $('comentarios');
+    const d = document.createElement('div');
+    const tipo = ['pedido', 'tienda'].includes(c.tipo) ? c.tipo : '';
+    d.className = 'com ' + tipo;
+    d.innerHTML = `<b>${esc(c.nombre || '—')}</b>${esc(c.texto)}`;
+    // En orden de hora: el comentario propio aparece al instante, antes de que lleguen otros que fueron primero
+    d.dataset.tms = Number(c.tms) || Date.now();
+    let sig = null;
+    for (const x of caja.children) { if (Number(x.dataset.tms) > Number(d.dataset.tms)) { sig = x; break; } }
+    caja.insertBefore(d, sig);
+    while (caja.children.length > 30) caja.removeChild(caja.firstChild);
+    if (tipo === 'pedido' && navigator.vibrate) navigator.vibrate(120);
+  }
+
+  $('barra').onsubmit = async e => {
+    e.preventDefault();
+    const t = $('miComentario').value.trim();
+    if (!t || !sesion) return;
+    $('miComentario').value = '';
+    try { await db.collection(NS + '_sesiones').doc(sesion).collection('comentarios').add({ nombre: 'Pleaseme', texto: t.slice(0, 150), tipo: 'tienda', tms: Date.now() }); }
+    catch (err) { aviso('No se pudo enviar'); }
+  };
+
+  function corazon() {
+    const h = document.createElement('div');
+    h.className = 'corazon';
+    h.textContent = ['❤️', '💛', '🧡', '💖', '✨'][Math.floor(Math.random() * 5)];
+    h.style.setProperty('--dx', (Math.random() * 70 - 50).toFixed(0) + 'px');
+    $('stage').appendChild(h);
+    setTimeout(() => h.remove(), 2500);
+  }
+
+  // ── Piezas para mostrar ─────────────────────────────────────────────
+  async function cargarProductos() {
+    try {
+      const s = await db.collection('catalogo_productos').get();
+      productos = s.docs.map(d => {
+        const p = d.data();
+        return { id: d.id, name: p.name || '', price: String(p.price || ''), category: p.category || '', categoryLabel: p.category_label || p.category || '',
+          photo: p.photo_data || '', sold_out: p.sold_out === true, active: p.active !== false };
+      }).filter(p => p.active).sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    } catch (e) {
+      $('lista').innerHTML = '<div class="vacio">No se pudieron cargar las piezas.</div>';
+      return;
+    }
+    const cats = [...new Map(productos.map(p => [p.category, p.categoryLabel])).entries()].filter(([k]) => k);
+    $('cats').innerHTML = `<button type="button" data-c="" class="on">Todas</button>` + cats.map(([k, l]) => `<button type="button" data-c="${esc(k)}">${esc(l)}</button>`).join('');
+    $('cats').onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      catActiva = b.dataset.c;
+      $('cats').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      pintarLista();
+    };
+    pintarLista();
+  }
+
+  function pintarLista() {
+    const q = $('buscar').value.trim().toLowerCase();
+    const vis = productos.filter(p => (!catActiva || p.category === catActiva) && (!q || p.name.toLowerCase().includes(q))).slice(0, 150);
+    $('lista').innerHTML = vis.length ? vis.map(p => `
+      <button type="button" class="prod${p.id === destacadoId ? ' on' : ''}${p.sold_out ? ' agotado' : ''}" data-id="${esc(p.id)}">
+        ${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy">` : '<span class="sinfoto"></span>'}
+        <b>${esc(p.name)}</b><span>$${esc(p.price)}${p.sold_out ? ' · Agotado' : ''}</span>
+      </button>`).join('') : '<div class="vacio">No hay piezas con ese nombre.</div>';
+  }
+  $('buscar').oninput = pintarLista;
+  $('lista').onclick = e => { const b = e.target.closest('.prod'); if (b) destacar(b.dataset.id); };
+  $('btnProductos').onclick = () => $('hoja').classList.add('on');
+  $('hojaCerrar').onclick = () => $('hoja').classList.remove('on');
+  $('destQuitar').onclick = () => destacar(null);
+
+  async function destacar(id) {
+    const p = id ? productos.find(x => x.id === id) : null;
+    destacadoId = p ? p.id : null;
+    $('stage').classList.toggle('con-prod', !!p);
+    $('stage').style.setProperty('--alto-previa', $('previa').offsetHeight + 24 + 'px');
+    if (p) {
+      $('destImg').src = p.photo || '';
+      $('destNom').textContent = p.name;
+      $('destPrecio').textContent = '$' + p.price;
+    }
+    $('hoja').classList.remove('on');
+    pintarLista();
+    if (!enVivo) { if (p) aviso('Se mostrará a las clientas cuando inicies el en vivo'); return; }
+    // Fotos guardadas como texto (base64) muy pesadas no se copian: la clienta la toma de su catálogo
+    const foto = p && p.photo && !(p.photo.startsWith('data:') && p.photo.length > 150000) ? p.photo : '';
+    try { await estadoRef.update({ producto: p ? { id: p.id, name: p.name, price: p.price, photo: foto } : null }); }
+    catch (e) { aviso('No se pudo mostrar la pieza'); }
+  }
+})();
+</script>
+</body>
+</html>

@@ -176,3 +176,19 @@ foto de cada producto con su cantidad y precio.
 WhatsApp solo deja mandar texto y fotos libres si escribiste al número de la tienda en las
 últimas 24 h. Si no, te llega la plantilla (con la imagen del pedido); respóndele cualquier
 cosa y los pedidos de las siguientes 24 h te llegan completos, con todas las fotos.
+
+## Aviso «¡Pleaseme está en vivo!» (función avisoEnVivo)
+
+Cuando inicias una transmisión desde Admin → En vivo, la función `avisoEnVivo` manda una
+notificación a las clientas que activaron los avisos en el catálogo (colección
+`push_suscripciones`). Usa Web Push con claves VAPID: la pública ya está en `index.html`
+y en `functions/index.js`; la privada se guarda como secreto (una sola vez):
+
+    firebase functions:secrets:set VAPID_PRIVATE_KEY
+    firebase deploy --only functions:avisoEnVivo
+
+- Una sola notificación por transmisión (aunque se retome tras recargar la página).
+- Las suscripciones vencidas se borran solas.
+- Prueba: con `?envivo_prueba` en el catálogo y en envivo.html solo avisa a los dispositivos
+  que activaron los avisos en modo prueba.
+- En iPhone solo llegan si la clienta instaló el catálogo en la pantalla de inicio (iOS 16.4+).

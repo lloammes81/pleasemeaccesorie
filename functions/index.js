@@ -352,3 +352,68 @@ exports.avisoPedidoWhatsApp = onDocumentCreated(
     await event.data.ref.update({ wa_aviso: 'enviado' }).catch(() => {});
   }
 );
+
+// ─── AVISO «ESTAMOS EN VIVO» (Web Push) ──────────────────────────────────────
+// Cuando la tienda inicia un en vivo (envivo/estado pasa a activo con una sesión nueva),
+// manda una notificación a todas las clientas que activaron los avisos en el catálogo
+// (colección push_suscripciones). Las suscripciones vencidas (404/410) se borran.
+// envivo_prueba/estado (modo prueba) solo avisa a los dispositivos marcados con prueba: true.
+// Clave privada VAPID: firebase functions:secrets:set VAPID_PRIVATE_KEY
+const { onDocumentWritten } = require('firebase-functions/v2/firestore');
+const webpush = require('web-push');
+const VAPID_PRIVATE_KEY = defineSecret('VAPID_PRIVATE_KEY');
+const VAPID_PUBLIC_KEY = 'BCufZQuMjHVe3_snEmIHtOX4NdjmtGiTdlVQ5pYXz7P4VfYtde07Xp_ZzKNtgUxv2RadH9x2gzEKigDTsxOFNqE';   // la misma que VAPID_PUBLICA en index.html
+const AVISO_VIVO_DURA_MS = 3 * 60 * 60 * 1000;
+
+exports.avisoEnVivo = onDocumentWritten(
+  { document: '{coleccion}/estado', secrets: [VAPID_PRIVATE_KEY], region: 'us-central1', timeoutSeconds: 300, memory: '256MiB' },
+  async event => {
+    const col = event.params.coleccion;
+    if (col !== 'envivo' && col !== 'envivo_prueba') return;
+    const antes = event.data.before.exists ? event.data.before.data() : null;
+    const despues = event.data.after.exists ? event.data.after.data() : null;
+    if (!despues || despues.activo !== true || !despues.sesion) return;
+    if (antes && antes.activo === true && antes.sesion === despues.sesion) return;   // latidos, corazones, etc.
+
+    // Una sola vez por transmisión, aunque se retome después de recargar la página
+    const sesRef = db.collection(col + '_sesiones').doc(String(despues.sesion));
+    const primera = await db.runTransaction(async t => {
+      const s = await t.get(sesRef);
+      if (s.exists && s.data().avisoEnviado) return false;
+      t.set(sesRef, { avisoEnviado: FV.serverTimestamp() }, { merge: true });
+      return true;
+    });
+    if (!primera) return;
+
+    webpush.setVapidDetails('https://pleasemecatalogo.com', VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY.value());
+    let consulta = db.collection('push_suscripciones');
+    if (col === 'envivo_prueba') consulta = consulta.where('prueba', '==', true);
+    const subs = (await consulta.get()).docs;
+    const titulo = String(despues.titulo || '').slice(0, 90);
+    const url = './index.html' + (col === 'envivo_prueba' ? '?envivo_prueba&envivo=1' : '?envivo=1');
+    const expira = Date.now() + AVISO_VIVO_DURA_MS;
+    let enviados = 0, vencidas = 0, fallidos = 0;
+
+    for (let i = 0; i < subs.length; i += 50) {
+      await Promise.all(subs.slice(i, i + 50).map(async d => {
+        const s = d.data();
+        if (!s.endpoint || !s.keys) return;
+        const en = s.lang === 'en';
+        const carga = JSON.stringify({
+          title: en ? '🔴 Pleaseme is live!' : '🔴 ¡Pleaseme está en vivo!',
+          body: titulo || (en ? 'Join now to see the pieces live 💛' : 'Entra ahora a ver las piezas en directo 💛'),
+          url, tag: 'envivo', expira,
+        });
+        try {
+          await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, carga, { TTL: AVISO_VIVO_DURA_MS / 1000, urgency: 'high' });
+          enviados++;
+        } catch (e) {
+          if (e.statusCode === 404 || e.statusCode === 410) { vencidas++; await d.ref.delete().catch(() => {}); }
+          else { fallidos++; console.warn('[avisoEnVivo]', e.statusCode, String(e.body || e.message).slice(0, 200)); }
+        }
+      }));
+    }
+    await sesRef.set({ avisos: { enviados, vencidas, fallidos, total: subs.length } }, { merge: true });
+    console.log('[avisoEnVivo]', col, despues.sesion, { enviados, vencidas, fallidos, total: subs.length });
+  }
+);
