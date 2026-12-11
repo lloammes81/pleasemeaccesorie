@@ -1789,6 +1789,13 @@ textarea { resize: vertical; min-height: 80px; }
 .catadm-cab p { flex: 1; min-width: 240px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
 .catadm-fila { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border); }
 .catadm-fila.oculta { opacity: .5; }
+.catadm-asa { flex-shrink: 0; width: 30px; align-self: stretch; display: flex; align-items: center; justify-content: center; margin: -12px 0 -12px -8px;
+  font-size: 22px; color: var(--text-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.catadm-asa:hover { color: var(--gold); }
+.catadm-fila.arrastrando { position: relative; z-index: 5; opacity: 1; border-color: var(--gold); box-shadow: 0 12px 30px rgba(0,0,0,.35), 0 0 0 1px var(--gold); cursor: grabbing; transition: none; }
+.catadm-fila.arrastrando .catadm-asa { color: var(--gold); cursor: grabbing; }
+#catadmLista.ordenando { user-select: none; -webkit-user-select: none; }
+#catadmLista.ordenando .catadm-fila:not(.arrastrando) { transition: transform .15s; }
 .catadm-esfera { width: 58px; height: 58px; border-radius: 50%; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
   background: radial-gradient(circle at 35% 30%, #3a2e18, #0e0b06 70%); border: 1px solid rgba(201,151,58,.5); box-shadow: 0 0 14px rgba(201,151,58,.18); }
 .catadm-esfera svg { width: 78%; height: 78%; }
@@ -2975,7 +2982,7 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
     <!-- PAGE: CATEGORÍAS (esferas del catálogo) -->
     <div class="page" id="page-categorias">
       <div class="catadm-cab">
-        <p>Estas son las esferas que ven tus clientas en el catálogo, en este orden. Puedes crear una categoría nueva, cambiarle el nombre o el dibujo, ordenarlas, ocultarlas o borrar las que creaste. Los cambios salen en el catálogo al instante.</p>
+        <p>Estas son las esferas que ven tus clientas en el catálogo, en este orden. Para cambiar el orden, arrastra una categoría desde <b>⠿</b> hacia arriba o abajo. Puedes crear una categoría nueva, cambiarle el nombre o el dibujo, ordenarlas, ocultarlas o borrar las que creaste. Los cambios salen en el catálogo al instante.</p>
         <button class="btn btn-primary" type="button" onclick="abrirFormCategoria(null)">＋ Nueva categoría</button>
       </div>
       <div id="catadmLista"><p class="pedidos-empty">Cargando…</p></div>
@@ -4091,7 +4098,8 @@ function pintarCategoriasAdmin() {
     const n = c.key === 'temporada' ? '—' : _catPiezas(c.key);
     const tags = (c.extra ? '<span class="catadm-tag">Nueva</span>' : '') + (c.oculta ? '<span class="catadm-tag gris">Oculta</span>' : '');
     const nota = c.key === 'temporada' ? 'Se llena desde Ofertas' : n + (n === 1 ? ' pieza' : ' piezas');
-    return '<div class="catadm-fila' + (c.oculta ? ' oculta' : '') + '">'
+    return '<div class="catadm-fila' + (c.oculta ? ' oculta' : '') + '" data-key="' + _catEsc(c.key) + '">'
+      + '<span class="catadm-asa" title="Arrastra hacia arriba o abajo para ordenar">⠿</span>'
       + '<div class="catadm-esfera">' + ilustracionEsfera(c) + '</div>'
       + '<div class="catadm-info"><b>' + _catEsc(c.label) + tags + '</b><small>' + nota + '</small></div>'
       + '<div class="catadm-acc">'
@@ -4102,6 +4110,75 @@ function pintarCategoriasAdmin() {
       + (c.extra ? '<button type="button" class="borrar" onclick="borrarCategoria(\'' + c.key + '\')">🗑 Borrar</button>' : '')
       + '</div></div>';
   }).join('');
+  activarArrastreCategorias(box);
+}
+
+// ── Arrastrar y soltar para ordenar (mouse y dedo) ──
+// Se toma la fila por el agarre ⠿; al soltar se guarda el orden y el catálogo cambia al instante.
+function activarArrastreCategorias(box) {
+  if (box._arrastre) return;
+  box._arrastre = true;
+  let fila = null, ordenAntes = '', yAnt = 0, desp = 0, idPuntero = null, rodar = 0, yPuntero = 0;
+  const claves = () => [...box.querySelectorAll('.catadm-fila')].map(f => f.dataset.key);
+
+  function mover(y) {
+    yPuntero = y;
+    desp += y - yAnt; yAnt = y;
+    // ¿pasó la mitad de la fila de arriba o de abajo? → cambiarla de lugar
+    let otra;
+    while ((otra = fila.previousElementSibling) && desp < -otra.offsetHeight / 2) {
+      box.insertBefore(fila, otra); desp += otra.offsetHeight + 8;
+    }
+    while ((otra = fila.nextElementSibling) && desp > otra.offsetHeight / 2) {
+      box.insertBefore(otra, fila); desp -= otra.offsetHeight + 8;
+    }
+    fila.style.transform = 'translateY(' + desp + 'px)';
+  }
+  // Si se arrastra cerca del borde de la pantalla, la página se desplaza sola
+  function autoDesplazar() {
+    if (!fila) return;
+    const borde = 70, h = window.innerHeight;
+    const v = yPuntero < borde ? -(borde - yPuntero) / 4 : yPuntero > h - borde ? (yPuntero - (h - borde)) / 4 : 0;
+    if (v) {
+      const cont = document.querySelector('.main-content') || document.scrollingElement;
+      const antes = cont.scrollTop;
+      cont.scrollTop += v;
+      if (cont.scrollTop === antes) window.scrollBy(0, v);
+      const real = (cont.scrollTop - antes);
+      if (real) { yAnt -= real; mover(yPuntero); }
+    }
+    rodar = requestAnimationFrame(autoDesplazar);
+  }
+
+  box.addEventListener('pointerdown', e => {
+    const asa = e.target.closest('.catadm-asa');
+    if (!asa || fila || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    fila = asa.closest('.catadm-fila');
+    ordenAntes = claves().join(',');
+    yAnt = yPuntero = e.clientY; desp = 0; idPuntero = e.pointerId;
+    try { asa.setPointerCapture(e.pointerId); } catch (_) {}
+    fila.classList.add('arrastrando');
+    box.classList.add('ordenando');
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
+    rodar = requestAnimationFrame(autoDesplazar);
+  });
+  box.addEventListener('pointermove', e => { if (fila && e.pointerId === idPuntero) { e.preventDefault(); mover(e.clientY); } });
+  const soltar = e => {
+    if (!fila || (e && e.pointerId !== idPuntero)) return;
+    cancelAnimationFrame(rodar);
+    fila.classList.remove('arrastrando');
+    fila.style.transform = '';
+    box.classList.remove('ordenando');
+    fila = null;
+    const orden = claves();
+    if (orden.join(',') === ordenAntes) return;
+    const cfg = _catCopia(); cfg.orden = orden;
+    guardarCatCfg(cfg, '✓ Orden guardado: así se verá en el catálogo');
+  };
+  box.addEventListener('pointerup', soltar);
+  box.addEventListener('pointercancel', soltar);
+  box.addEventListener('lostpointercapture', soltar);
 }
 
 async function guardarCatCfg(cfg, msg) {
