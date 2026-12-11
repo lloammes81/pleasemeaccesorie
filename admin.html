@@ -1787,7 +1787,7 @@ textarea { resize: vertical; min-height: 80px; }
 .cat-gestionar { border-style: dashed !important; }
 .catadm-cab { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 18px; }
 .catadm-cab p { flex: 1; min-width: 240px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
-.catadm-fila { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border); }
+.catadm-fila { cursor: grab; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border); }
 .catadm-fila.oculta { opacity: .5; }
 .catadm-asa { flex-shrink: 0; width: 30px; align-self: stretch; display: flex; align-items: center; justify-content: center; margin: -12px 0 -12px -8px;
   font-size: 22px; color: var(--text-muted); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -2982,7 +2982,7 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
     <!-- PAGE: CATEGORÍAS (esferas del catálogo) -->
     <div class="page" id="page-categorias">
       <div class="catadm-cab">
-        <p>Estas son las esferas que ven tus clientas en el catálogo, en este orden. Para cambiar el orden, arrastra una categoría desde <b>⠿</b> hacia arriba o abajo. Puedes crear una categoría nueva, cambiarle el nombre o el dibujo, ordenarlas, ocultarlas o borrar las que creaste. Los cambios salen en el catálogo al instante.</p>
+        <p>Estas son las esferas que ven tus clientas en el catálogo, en este orden. Para cambiar el orden, arrastra una categoría hacia arriba o abajo con el mouse, o con el dedo (déjalo quieto un instante sobre ella, o tómala desde <b>⠿</b>). Puedes crear una categoría nueva, cambiarle el nombre o el dibujo, ordenarlas, ocultarlas o borrar las que creaste. Los cambios salen en el catálogo al instante.</p>
         <button class="btn btn-primary" type="button" onclick="abrirFormCategoria(null)">＋ Nueva categoría</button>
       </div>
       <div id="catadmLista"><p class="pedidos-empty">Cargando…</p></div>
@@ -4113,59 +4113,61 @@ function pintarCategoriasAdmin() {
   activarArrastreCategorias(box);
 }
 
-// ── Arrastrar y soltar para ordenar (mouse y dedo) ──
-// Se toma la fila por el agarre ⠿; al soltar se guarda el orden y el catálogo cambia al instante.
+// ── Arrastrar y soltar para ordenar (mouse y pantalla táctil) ──
+// Mouse: se toma la fila desde cualquier parte (menos los botones) y se arrastra.
+// Dedo: desde el agarre ⠿ arrastra al momento; desde el resto de la fila, se deja
+// el dedo quieto un instante (como en el teléfono) y luego se arrastra.
+// Al soltar se guarda el orden y el catálogo cambia al instante.
 function activarArrastreCategorias(box) {
   if (box._arrastre) return;
   box._arrastre = true;
-  let fila = null, ordenAntes = '', yAnt = 0, desp = 0, idPuntero = null, rodar = 0, yPuntero = 0;
+  let fila = null, cand = null, espera = 0, id = null, x0 = 0, y0 = 0, yUlt = 0;
+  let ordenAntes = '', yAnt = 0, desp = 0, rodar = 0;
   const claves = () => [...box.querySelectorAll('.catadm-fila')].map(f => f.dataset.key);
+  const sep = f => f.offsetHeight + (parseFloat(getComputedStyle(f).marginBottom) || 0);
 
   function mover(y) {
-    yPuntero = y;
+    yUlt = y;
     desp += y - yAnt; yAnt = y;
-    // ¿pasó la mitad de la fila de arriba o de abajo? → cambiarla de lugar
+    // al pasar la mitad de la fila vecina, se cambian de lugar
+    // (se mueve la vecina, nunca la fila tomada, para no cortar el arrastre)
     let otra;
     while ((otra = fila.previousElementSibling) && desp < -otra.offsetHeight / 2) {
-      box.insertBefore(fila, otra); desp += otra.offsetHeight + 8;
+      box.insertBefore(otra, fila.nextElementSibling); desp += sep(otra);
     }
     while ((otra = fila.nextElementSibling) && desp > otra.offsetHeight / 2) {
-      box.insertBefore(otra, fila); desp -= otra.offsetHeight + 8;
+      box.insertBefore(otra, fila); desp -= sep(otra);
     }
     fila.style.transform = 'translateY(' + desp + 'px)';
   }
-  // Si se arrastra cerca del borde de la pantalla, la página se desplaza sola
+  // cerca del borde de la pantalla, la página se desplaza sola
   function autoDesplazar() {
     if (!fila) return;
-    const borde = 70, h = window.innerHeight;
-    const v = yPuntero < borde ? -(borde - yPuntero) / 4 : yPuntero > h - borde ? (yPuntero - (h - borde)) / 4 : 0;
+    const borde = 80, alto = window.innerHeight;
+    const v = yUlt < borde ? -(borde - yUlt) / 4 : yUlt > alto - borde ? (yUlt - (alto - borde)) / 4 : 0;
     if (v) {
-      const cont = document.querySelector('.main-content') || document.scrollingElement;
-      const antes = cont.scrollTop;
-      cont.scrollTop += v;
-      if (cont.scrollTop === antes) window.scrollBy(0, v);
-      const real = (cont.scrollTop - antes);
-      if (real) { yAnt -= real; mover(yPuntero); }
+      const antes = window.scrollY;
+      window.scrollBy(0, v);
+      const real = window.scrollY - antes;
+      if (real) { yAnt -= real; mover(yUlt); }
     }
     rodar = requestAnimationFrame(autoDesplazar);
   }
-
-  box.addEventListener('pointerdown', e => {
-    const asa = e.target.closest('.catadm-asa');
-    if (!asa || fila || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault();
-    fila = asa.closest('.catadm-fila');
+  function empezar(f, y) {
+    clearTimeout(espera);
+    cand = null; fila = f;
     ordenAntes = claves().join(',');
-    yAnt = yPuntero = e.clientY; desp = 0; idPuntero = e.pointerId;
-    try { asa.setPointerCapture(e.pointerId); } catch (_) {}
+    yAnt = yUlt = y; desp = 0;
     fila.classList.add('arrastrando');
     box.classList.add('ordenando');
+    try { window.getSelection().removeAllRanges(); } catch (_) {}
     if (navigator.vibrate) try { navigator.vibrate(15); } catch (_) {}
     rodar = requestAnimationFrame(autoDesplazar);
-  });
-  box.addEventListener('pointermove', e => { if (fila && e.pointerId === idPuntero) { e.preventDefault(); mover(e.clientY); } });
-  const soltar = e => {
-    if (!fila || (e && e.pointerId !== idPuntero)) return;
+  }
+  function terminar() {
+    clearTimeout(espera);
+    cand = null; id = null;
+    if (!fila) return;
     cancelAnimationFrame(rodar);
     fila.classList.remove('arrastrando');
     fila.style.transform = '';
@@ -4175,10 +4177,35 @@ function activarArrastreCategorias(box) {
     if (orden.join(',') === ordenAntes) return;
     const cfg = _catCopia(); cfg.orden = orden;
     guardarCatCfg(cfg, '✓ Orden guardado: así se verá en el catálogo');
-  };
-  box.addEventListener('pointerup', soltar);
-  box.addEventListener('pointercancel', soltar);
-  box.addEventListener('lostpointercapture', soltar);
+  }
+
+  box.addEventListener('pointerdown', e => {
+    if (fila || id !== null) return;
+    if (e.target.closest('button, a, input, select, textarea')) return;
+    const f = e.target.closest('.catadm-fila');
+    if (!f || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    id = e.pointerId; x0 = e.clientX; y0 = yUlt = e.clientY;
+    if (e.target.closest('.catadm-asa')) { e.preventDefault(); empezar(f, e.clientY); return; }
+    cand = f;
+    if (e.pointerType === 'mouse') e.preventDefault();             // sin seleccionar texto
+    else espera = setTimeout(() => { if (cand) empezar(cand, yUlt); }, 300);
+  });
+  document.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return;
+    yUlt = e.clientY;
+    if (!fila && cand) {
+      const d = Math.hypot(e.clientX - x0, e.clientY - y0);
+      if (e.pointerType === 'mouse') { if (d > 5) empezar(cand, y0); }
+      else if (d > 10) { clearTimeout(espera); cand = null; id = null; return; }  // estaba desplazando la página
+    }
+    if (fila) { e.preventDefault(); mover(e.clientY); }
+  }, { passive: false });
+  // en pantallas táctiles: mientras se arrastra, la página no se desplaza con el dedo
+  document.addEventListener('touchmove', e => { if (fila) e.preventDefault(); }, { passive: false });
+  document.addEventListener('pointerup', e => { if (e.pointerId === id) terminar(); });
+  document.addEventListener('pointercancel', e => { if (e.pointerId === id) terminar(); });
+  box.addEventListener('contextmenu', e => { if (cand || fila) e.preventDefault(); });
+  window.addEventListener('blur', terminar);
 }
 
 async function guardarCatCfg(cfg, msg) {
