@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<script>(function(){var V='20261211-1';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
+<script>(function(){var V='20261211-2';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
 <script>(function(){
 /* Autocomprobación de versión. El rompe-caché de arriba compara el parámetro ?v=
    contra la V del HTML que ya se está ejecutando: si el navegador sirvió una copia
@@ -9335,6 +9335,10 @@ setLang(_lang);
   #pmLive .lv-prod { position: absolute; left: 10px; right: 76px; bottom: calc(64px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 10px; padding: 8px;
     border-radius: 12px; background: rgba(20,16,10,.86); border: 1px solid rgba(232,197,110,.55); box-shadow: 0 8px 24px rgba(0,0,0,.5); animation: lvEntra .35s ease; }
   #pmLive.con-prod .lv-prod { display: flex; }
+  #pmLive .lv-prod { overflow: hidden; }
+  #pmLive .lv-prod::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #ff3b5c; transform-origin: left; transform: scaleX(0); }
+  #pmLive .lv-prod.cuenta::after { animation: lvVaciar var(--dura, 5s) linear forwards; }
+  @keyframes lvVaciar { from { transform: scaleX(1); } to { transform: scaleX(0); } }
   #pmLive .lv-prod { z-index: 4; }   /* se puede tocar aunque se esté conectando el video */
   #pmLive .lv-prod .lv-prod-foto { position: relative; flex-shrink: 0; width: 58px; height: 58px; padding: 0; border: none; border-radius: 8px; background: #1a140a; cursor: zoom-in; overflow: hidden; }
   #pmLive .lv-prod img { width: 58px; height: 58px; border-radius: 8px; object-fit: cover; display: block; }
@@ -9613,6 +9617,7 @@ setLang(_lang);
     if (desuscribirComs) { desuscribirComs(); desuscribirComs = null; }
     sesionComs = null;
     $('pmLive').classList.remove('open', 'con-prod');
+    piezaClave = ''; clearTimeout(piezaTimer);
     $('lvEstado').classList.remove('on');
     $('lvHoja').classList.remove('on');
     document.body.classList.remove('pm-en-vivo');
@@ -9804,6 +9809,8 @@ setLang(_lang);
         const n = inp.value.trim().slice(0, 30);
         if (!n) return inp.focus();
         try { localStorage.setItem('pm_live_nombre', n); } catch (e) {}
+        if (miId && estado && estado.sesion)   // la tienda la ve con su nombre en «conectadas»
+          db().collection(NS + '_sesiones').doc(estado.sesion).collection('espectadores').doc(miId).update({ nombre: n }).catch(() => {});
         hoja.classList.remove('on');
         inp.onkeydown = null;
         listo(n);
@@ -9876,9 +9883,24 @@ setLang(_lang);
   const formatoNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
 
   // ── Producto que se está mostrando ──────────────────────────────────
+  let piezaClave = '', piezaTimer = null;
   function pintarProducto() {
     const p = estado.producto;
-    $('pmLive').classList.toggle('con-prod', !!(p && p.id));
+    const clave = p && p.id ? p.id + '|' + (p.ms || '') : '';
+    if (clave !== piezaClave) {          // pieza nueva: se muestra «dura» ms (5 s) y se oculta sola
+      piezaClave = clave;
+      clearTimeout(piezaTimer);
+      const caja = $('lvProd');
+      caja.classList.remove('cuenta'); void caja.offsetWidth;
+      if (clave) {
+        const dura = Number(p.dura) || 0;
+        $('pmLive').classList.add('con-prod');
+        if (dura) {
+          caja.style.setProperty('--dura', dura + 'ms'); caja.classList.add('cuenta');
+          piezaTimer = setTimeout(() => $('pmLive').classList.remove('con-prod'), dura);
+        }
+      } else $('pmLive').classList.remove('con-prod');
+    }
     if (!p || !p.id) return;
     const local = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(p.id));
     const foto = (local && local.photo) || p.photo || '';
