@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<script>(function(){var V='20261103-11';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
+<script>(function(){var V='20261210-2';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
 <script>(function(){
 /* Autocomprobación de versión. El rompe-caché de arriba compara el parámetro ?v=
    contra la V del HTML que ya se está ejecutando: si el navegador sirvió una copia
@@ -7729,9 +7729,11 @@ function cartTotalRaw() {
   window.closeImgViewer=function(){
     const ov=document.getElementById('imgViewerOverlay');
     if(ov){ ov.classList.remove('open'); ov.style.opacity=''; ov.style.transition=''; }
-    document.body.style.overflow='';
+    if(!document.body.classList.contains('pm-en-vivo')) document.body.style.overflow='';
     const img=document.getElementById('imgViewerImg');
-    if(img){ resetT(false); setTimeout(()=>{ img.src=''; },300); }
+    if(img){ resetT(false); setTimeout(()=>{ if(!ov||!ov.classList.contains('open')) img.src=''; },300); }
+    const hint=document.getElementById('imgViewerHint');
+    if(hint) hint.textContent='Pellizca para ampliar · Doble toque para restablecer';
   };
 
   window._catImgClick=function(el){
@@ -8594,6 +8596,8 @@ function contarPorcentaje() {
 function mostrarWelcome() {
   const overlay = document.getElementById('welcomeOverlay');
   if (!overlay) return;
+  // Quien entra por un enlace del en vivo (?envivo=1) va directo a la transmisión, sin la bienvenida encima
+  if (new URLSearchParams(location.search).has('envivo') || document.body.classList.contains('pm-en-vivo')) return;
   try { personalizarWelcome(); } catch(e) {}
   try { contarPorcentaje(); } catch(e) {}
   overlay.classList.remove('anim'); void overlay.offsetWidth; overlay.classList.add('anim');
@@ -9276,6 +9280,767 @@ setLang(_lang);
         .catch(err => console.warn('SW error:', err));
     });
   }
+})();
+</script>
+
+<!-- ═══════════ EN VIVO (vista de la clienta) ═══════════
+     La tienda transmite desde envivo.html. Aquí la clienta ve el video a pantalla
+     completa (vertical, estilo TikTok), comenta, manda corazones y agrega al carrito
+     la pieza que se está mostrando. El video va directo de la tienda a cada clienta
+     (WebRTC); Firestore solo lleva el estado, la conexión y los comentarios.
+     Colecciones: envivo/estado, envivo_sesiones/{sesion}/espectadores|comentarios.
+     Con ?envivo_prueba en la dirección usa envivo_prueba* (para pruebas). -->
+<style>
+  #pmLiveBtn { position: fixed; top: calc(12px + env(safe-area-inset-top)); left: 12px; z-index: 9300; display: none; align-items: center; gap: 8px;
+    padding: 4px 12px 4px 4px; border-radius: 999px; background: rgba(10,8,4,.78); border: 1px solid rgba(255,59,92,.75); backdrop-filter: blur(8px);
+    color: #fff; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .5px; cursor: pointer; animation: pmLivePulso 1.8s infinite; }
+  #pmLiveBtn.on { display: flex; }
+  #pmLiveBtn .lv-av { width: 32px; height: 32px; border-radius: 50%; border: 2px solid #ff3b5c; background: #110e08 center/cover no-repeat; flex-shrink: 0; }
+  #pmLiveBtn .lv-tag { background: #ff3b5c; padding: 2px 6px; border-radius: 4px; font-size: 9px; letter-spacing: 1.5px; }
+  @keyframes pmLivePulso { 0% { box-shadow: 0 0 0 0 rgba(255,59,92,.55); } 70% { box-shadow: 0 0 0 12px rgba(255,59,92,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,92,0); } }
+
+  #pmLive { position: fixed; inset: 0; z-index: 9400; background: #000; display: none; color: #fff; font-family: 'Montserrat', sans-serif; overflow: hidden; }
+  #pmLive.open { display: block; }
+  #pmLive .lv-stage { position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: calc(100vh * 9 / 16); overflow: hidden; background: #0a0804; }
+  #pmLive video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #0a0804; }
+  #pmLive .lv-sombra-top { position: absolute; left: 0; right: 0; top: 0; height: 140px; background: linear-gradient(rgba(0,0,0,.55), transparent); pointer-events: none; }
+  #pmLive .lv-sombra-bot { position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, rgba(0,0,0,.65)); pointer-events: none; }
+  #pmLive .lv-top { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; align-items: center; gap: 8px; }
+  #pmLive .lv-host { display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 999px; background: rgba(0,0,0,.35); min-width: 0; }
+  #pmLive .lv-host .lv-av { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #e8c56e; background: #110e08 center/cover no-repeat; flex-shrink: 0; }
+  #pmLive .lv-host b { display: block; font-size: 13px; }
+  #pmLive .lv-host small { display: block; font-size: 10.5px; opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 42vw; }
+  #pmLive .lv-tag { background: #ff3b5c; padding: 3px 7px; border-radius: 4px; font-size: 10px; font-weight: 700; letter-spacing: 1.5px; }
+  #pmLive .lv-vistas { padding: 4px 10px; border-radius: 999px; background: rgba(0,0,0,.35); font-size: 12px; font-weight: 600; }
+  #pmLive .lv-x { margin-left: auto; width: 36px; height: 36px; border-radius: 50%; border: none; background: rgba(0,0,0,.35); color: #fff; font-size: 20px; cursor: pointer; flex-shrink: 0; }
+  #pmLive .lv-lado { position: absolute; right: 10px; bottom: calc(150px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 16px; align-items: center; }
+  #pmLive .lv-lado button { position: relative; width: 48px; height: 48px; border-radius: 50%; border: none; background: rgba(0,0,0,.35); color: #fff; font-size: 22px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; }
+  #pmLive .lv-lado button small { position: absolute; bottom: -15px; left: 50%; transform: translateX(-50%); font-size: 10.5px; font-weight: 600; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+  #pmLive .lv-lado .lv-badge { position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #e8c56e; color: #1a1206;
+    font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  #pmLive .lv-lado .lv-badge[hidden] { display: none; }
+  #pmLive .lv-coms { position: absolute; left: 10px; right: 76px; bottom: calc(66px + env(safe-area-inset-bottom)); max-height: 34vh; overflow: hidden; display: flex; flex-direction: column;
+    justify-content: flex-end; gap: 6px; -webkit-mask-image: linear-gradient(transparent, #000 30%); mask-image: linear-gradient(transparent, #000 30%); pointer-events: none; }
+  #pmLive.con-prod .lv-coms { bottom: calc(150px + env(safe-area-inset-bottom)); max-height: 26vh; }
+  #pmLive .lv-com { align-self: flex-start; max-width: 100%; padding: 6px 11px; border-radius: 14px; background: rgba(0,0,0,.38); font-size: 13px; line-height: 1.35; word-wrap: break-word;
+    animation: lvEntra .3s ease; }
+  #pmLive .lv-com b { color: #e8c56e; font-weight: 600; margin-right: 5px; }
+  #pmLive .lv-com.pedido { background: linear-gradient(90deg, rgba(201,151,58,.55), rgba(201,151,58,.2)); }
+  #pmLive .lv-com.pedido b { color: #fff3c4; }
+  #pmLive .lv-com.tienda { background: rgba(255,59,92,.45); }
+  #pmLive .lv-com.tienda b { color: #fff; }
+  #pmLive .lv-com.sistema { background: none; padding: 2px 0; opacity: .75; font-size: 12px; }
+  @keyframes lvEntra { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  #pmLive .lv-prod { position: absolute; left: 10px; right: 76px; bottom: calc(64px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 10px; padding: 8px;
+    border-radius: 12px; background: rgba(20,16,10,.86); border: 1px solid rgba(232,197,110,.55); box-shadow: 0 8px 24px rgba(0,0,0,.5); animation: lvEntra .35s ease; }
+  #pmLive.con-prod .lv-prod { display: flex; }
+  #pmLive .lv-prod { z-index: 4; }   /* se puede tocar aunque se esté conectando el video */
+  #pmLive .lv-prod .lv-prod-foto { position: relative; flex-shrink: 0; width: 58px; height: 58px; padding: 0; border: none; border-radius: 8px; background: #1a140a; cursor: zoom-in; overflow: hidden; }
+  #pmLive .lv-prod img { width: 58px; height: 58px; border-radius: 8px; object-fit: cover; display: block; }
+  #pmLive .lv-prod-foto span { position: absolute; right: 2px; bottom: 2px; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font-size: 10px; background: rgba(0,0,0,.65); border: 1px solid rgba(232,197,110,.6); }
+  #pmLive .lv-prod-txt { flex: 1; min-width: 0; }
+  #pmLive .lv-prod-txt small { display: block; font-size: 9px; letter-spacing: 1.5px; text-transform: uppercase; color: #e8c56e; }
+  #pmLive .lv-prod-txt b { display: block; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pmLive .lv-prod-txt span { font-size: 15px; font-weight: 700; color: #f0d880; }
+  #pmLive .lv-prod button { flex-shrink: 0; border: none; border-radius: 8px; padding: 10px 12px; background: linear-gradient(135deg, #b48226, #f0d880); color: #1a1206;
+    font-family: inherit; font-weight: 700; font-size: 12px; cursor: pointer; }
+  #pmLive .lv-barra { position: absolute; left: 10px; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
+  #pmLive .lv-barra input { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: rgba(0,0,0,.4); color: #fff; padding: 11px 16px;
+    font-family: inherit; font-size: 16px; outline: none; }
+  #pmLive .lv-barra input::placeholder { color: rgba(255,255,255,.6); }
+  #pmLive .lv-barra button { border: none; border-radius: 999px; padding: 0 16px; background: #ff3b5c; color: #fff; font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #pmLive .lv-estado { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center;
+    background: rgba(10,8,4,.82); font-size: 15px; line-height: 1.5; }
+  #pmLive .lv-estado.on { display: flex; }
+  #pmLive .lv-estado .lv-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid rgba(232,197,110,.25); border-top-color: #e8c56e; animation: lvGira 1s linear infinite; }
+  @keyframes lvGira { to { transform: rotate(360deg); } }
+  #pmLive .lv-estado button { border: 1px solid #e8c56e; border-radius: 999px; background: none; color: #e8c56e; padding: 10px 22px; font-family: inherit; font-size: 13px; cursor: pointer; }
+  #pmLive .lv-sonido { position: absolute; top: calc(64px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: none; border: none; border-radius: 999px;
+    padding: 9px 16px; background: rgba(0,0,0,.6); color: #fff; font-family: inherit; font-size: 13px; cursor: pointer; }
+  #pmLive .lv-sonido.on { display: block; }
+  #pmLive .lv-corazon { position: absolute; right: 22px; bottom: calc(210px + env(safe-area-inset-bottom)); font-size: 28px; pointer-events: none; animation: lvSube 2.4s ease-out forwards; }
+  @keyframes lvSube { 0% { opacity: 0; transform: translate(0,0) scale(.5); } 12% { opacity: 1; transform: translate(0,-20px) scale(1.15); }
+    100% { opacity: 0; transform: translate(var(--dx, -30px), -300px) scale(.9); } }
+  #pmLive .lv-hoja { position: absolute; left: 0; right: 0; bottom: 0; display: none; flex-direction: column; gap: 12px; padding: 22px 20px calc(22px + env(safe-area-inset-bottom));
+    background: #16110a; border-top: 1px solid rgba(232,197,110,.4); border-radius: 18px 18px 0 0; }
+  #pmLive .lv-hoja.on { display: flex; }
+  #pmLive .lv-hoja b { font-size: 15px; color: #e8c56e; }
+  #pmLive .lv-hoja input { border: 1px solid rgba(232,197,110,.35); border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; padding: 12px 14px; font-family: inherit; font-size: 16px; outline: none; }
+  #pmLive .lv-hoja button { border: none; border-radius: 10px; padding: 13px; background: linear-gradient(135deg, #b48226, #f0d880); color: #1a1206; font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #pmLive .lv-aviso { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: rgba(0,0,0,.75);
+    border: 1px solid rgba(232,197,110,.6); color: #f0d880; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
+  #pmLive .lv-aviso.on { opacity: 1; }
+  #pmLive .lv-estado .lv-btn-oro { border: none; background: linear-gradient(135deg, #b48226, #f0d880); color: #1a1206; font-weight: 700; }
+  #pmLive .lv-compartir { position: absolute; inset: 0; display: none; align-items: flex-end; background: rgba(0,0,0,.45); z-index: 5; }
+  #pmLive .lv-compartir.on { display: flex; }
+  #pmLive .lv-compartir-caja { width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
+    background: #16110a; border-top: 1px solid rgba(232,197,110,.4); border-radius: 18px 18px 0 0; animation: lvEntra .25s ease; }
+  #pmLive .lv-compartir-caja > b { font-size: 15px; color: #e8c56e; margin-bottom: 8px; text-align: center; }
+  #pmLive .lv-compartir-caja button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px; border: none; border-radius: 10px; background: none;
+    color: #fff; font-family: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+  #pmLive .lv-compartir-caja button:hover { background: rgba(255,255,255,.06); }
+  #pmLive .lv-compartir-caja button[hidden] { display: none; }
+  #pmLive .lv-compartir-caja button span { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0; }
+  #pmLive .lv-compartir-caja em { font-style: normal; }
+  #pmLive .lv-compartir-caja .lv-compartir-x { justify-content: center; margin-top: 6px; border: 1px solid rgba(255,255,255,.15); font-weight: 500; opacity: .8; }
+  #pmAvisoCard { position: fixed; left: 12px; right: 90px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 9200; display: none; gap: 10px; align-items: flex-start;
+    max-width: 380px; padding: 12px 12px 12px 10px; border-radius: 14px; background: linear-gradient(135deg, #1c1508, #0f0c04); border: 1px solid rgba(255,59,92,.55);
+    box-shadow: 0 10px 30px rgba(0,0,0,.6); color: #f0e6d0; font-family: 'Montserrat', sans-serif; animation: pmAvisoEntra .4s ease; }
+  #pmAvisoCard.on { display: flex; }
+  @keyframes pmAvisoEntra { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+  #pmAvisoCard .pm-aviso-ico { font-size: 18px; line-height: 1.3; }
+  #pmAvisoCard b { display: block; font-size: 13px; color: #f0d880; margin-bottom: 3px; }
+  #pmAvisoCard span { display: block; font-size: 11.5px; line-height: 1.45; opacity: .8; }
+  #pmAvisoCard .pm-aviso-btns { display: flex; gap: 8px; margin-top: 10px; }
+  #pmAvisoCard button { border: none; border-radius: 8px; padding: 8px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  #pmAvisoSi { background: #ff3b5c; color: #fff; }
+  #pmAvisoNo { background: rgba(255,255,255,.08); color: #f0e6d0; }
+  /* Encima de la transmisión: ficha del producto, carrito, gracias y registro */
+  body.pm-en-vivo .modal-overlay { z-index: 9450; }
+  body.pm-en-vivo .cart-backdrop { z-index: 9460; }
+  body.pm-en-vivo .cart-panel { z-index: 9470; }
+  body.pm-en-vivo .ty-overlay { z-index: 9480; }
+  body.pm-en-vivo #cartFab, body.pm-en-vivo #cartReminder, body.pm-en-vivo #pmLiveBtn, body.pm-en-vivo #pmAvisoCard { display: none !important; }
+</style>
+
+<script>
+(function () {
+  'use strict';
+  if (typeof firebase === 'undefined' || !window.RTCPeerConnection) return;
+
+  const PARAMS = new URLSearchParams(location.search);
+  const NS = PARAMS.has('envivo_prueba') ? 'envivo_prueba' : 'envivo';
+  const ICE_POR_DEFECTO = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }];
+  const LATIDO_MAX_MS = 2 * 60 * 1000;   // sin latido de la tienda en 2 min = transmisión caída
+  const L = (es, en) => (typeof _lang !== 'undefined' && _lang === 'en') ? en : es;
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = id => document.getElementById(id);
+  const db = () => (typeof _db !== 'undefined' ? _db : null);
+  const FV = () => firebase.firestore.FieldValue;
+
+  let estado = null, abierto = false, pc = null, miId = null, desuscribirMio = null, desuscribirComs = null;
+  let sesionComs = null, iceServers = null, reintentos = 0, reconTimer = null, sinRespuestaTimer = null;
+  let corazonesPend = 0, corazonesTimer = null, propiosSinVer = 0, ultimoCorazones = null;
+  let ultimoComentario = 0, abrirAlLlegar = PARAMS.has('envivo'), avisoTimer = null, estuvoEnVivo = false;
+
+  function logoSrc() {
+    const img = document.querySelector('#logoRing img');
+    return img ? img.src : '';
+  }
+
+  function montar() {
+    const b = document.createElement('button');
+    b.id = 'pmLiveBtn'; b.type = 'button';
+    b.innerHTML = '<span class="lv-av"></span><span class="lv-tag">LIVE</span><span class="lv-txt"></span>';
+    b.onclick = () => abrir(true);
+    document.body.appendChild(b);
+
+    const o = document.createElement('div');
+    o.id = 'pmLive';
+    o.innerHTML = `
+      <div class="lv-stage">
+        <video id="lvVideo" playsinline autoplay></video>
+        <div class="lv-sombra-top"></div><div class="lv-sombra-bot"></div>
+        <div class="lv-top">
+          <div class="lv-host"><span class="lv-av"></span><div><b>Pleaseme</b><small id="lvTitulo"></small></div></div>
+          <span class="lv-tag">LIVE</span>
+          <span class="lv-vistas" id="lvVistas">👁 0</span>
+          <button class="lv-x" type="button" id="lvCerrar" aria-label="Cerrar">×</button>
+        </div>
+        <button class="lv-sonido" type="button" id="lvSonido"></button>
+        <div class="lv-coms" id="lvComs"></div>
+        <div class="lv-prod" id="lvProd">
+          <button type="button" class="lv-prod-foto" id="lvProdFoto"><img id="lvProdImg" alt=""><span aria-hidden="true">🔍</span></button>
+          <div class="lv-prod-txt"><small id="lvProdEtq"></small><b id="lvProdNom"></b><span id="lvProdPrecio"></span></div>
+          <button type="button" id="lvProdBtn"></button>
+        </div>
+        <div class="lv-lado">
+          <button type="button" id="lvCorazon" aria-label="Me encanta">❤️<small id="lvCorNum">0</small></button>
+          <button type="button" id="lvCarrito" aria-label="Carrito">🛍️<span class="lv-badge" id="lvCartNum" hidden>0</span></button>
+          <button type="button" id="lvCompartir" aria-label="Compartir">↗</button>
+        </div>
+        <form class="lv-barra" id="lvForm" autocomplete="off">
+          <input id="lvInput" maxlength="150" enterkeyhint="send">
+          <button type="submit" id="lvEnviar"></button>
+        </form>
+        <div class="lv-aviso" id="lvAviso"></div>
+        <div class="lv-estado" id="lvEstado"></div>
+        <div class="lv-hoja" id="lvHoja">
+          <b id="lvHojaTit"></b>
+          <input id="lvNombre" maxlength="30" autocomplete="name">
+          <button type="button" id="lvNombreOk"></button>
+        </div>
+      </div>`;
+    document.body.appendChild(o);
+
+    const hoja = document.createElement('div');
+    hoja.className = 'lv-compartir'; hoja.id = 'lvCompartirHoja';
+    hoja.innerHTML = `<div class="lv-compartir-caja">
+        <b id="lvCompartirTit"></b>
+        <button type="button" data-via="whatsapp"><span style="background:#25d366">✆</span>WhatsApp</button>
+        <button type="button" data-via="facebook"><span style="background:#1877f2">f</span>Facebook</button>
+        <button type="button" data-via="copiar"><span style="background:#c9973a">🔗</span><em id="lvCompartirCopiar"></em></button>
+        <button type="button" data-via="mas" id="lvCompartirMas"><span style="background:#555">⋯</span><em id="lvCompartirOtras"></em></button>
+        <button type="button" class="lv-compartir-x" id="lvCompartirCerrar"></button>
+      </div>`;
+    o.querySelector('.lv-stage').appendChild(hoja);
+    hoja.onclick = e => {
+      const b = e.target.closest('button');
+      if (e.target === hoja || (b && b.id === 'lvCompartirCerrar')) { hoja.classList.remove('on'); return; }
+      if (b && b.dataset.via) compartirPor(b.dataset.via);
+    };
+
+    const card = document.createElement('div');
+    card.id = 'pmAvisoCard';
+    card.innerHTML = '<div class="pm-aviso-ico">🔴</div><div class="pm-aviso-txt"><b></b><span></span><div class="pm-aviso-btns"><button type="button" id="pmAvisoSi"></button><button type="button" id="pmAvisoNo"></button></div></div>';
+    document.body.appendChild(card);
+    $('pmAvisoSi').onclick = activarAvisos;
+    $('pmAvisoNo').onclick = () => { try { localStorage.setItem(INVITACION_KEY, String(Date.now())); } catch (e) {} ocultarInvitacion(); };
+
+    const src = logoSrc();
+    if (src) document.querySelectorAll('#pmLiveBtn .lv-av, #pmLive .lv-av').forEach(e => e.style.backgroundImage = `url("${src}")`);
+
+    $('lvCerrar').onclick = () => cerrar();
+    $('lvCorazon').onclick = corazon;
+    $('lvCarrito').onclick = () => { if (typeof openCart === 'function') openCart(); };
+    $('lvCompartir').onclick = compartir;
+    $('lvProdBtn').onclick = agregarDestacado;
+    $('lvProdFoto').onclick = verFotoDestacado;
+    $('lvSonido').onclick = activarSonido;
+    $('lvForm').onsubmit = e => { e.preventDefault(); const t = $('lvInput').value.trim(); if (t) comentar('comentario', t).then(ok => { if (ok) $('lvInput').value = ''; }); };
+    textos();
+  }
+
+  function textos() {
+    if (!$('lvInput')) return;
+    $('lvInput').placeholder = L('Escribe un comentario…', 'Add a comment…');
+    $('lvEnviar').textContent = L('Enviar', 'Send');
+    $('lvProdBtn').textContent = L('🛒 Lo quiero', '🛒 I want it');
+    $('lvProdEtq').textContent = L('Mostrando ahora', 'Showing now');
+    $('lvSonido').textContent = L('🔇 Toca para activar el sonido', '🔇 Tap to turn on sound');
+    $('lvHojaTit').textContent = L('¿Cómo te llamas? Así te verá la tienda en los comentarios', 'What is your name? The store will see it in the comments');
+    $('lvNombre').placeholder = L('Tu nombre', 'Your name');
+    $('lvNombreOk').textContent = L('Listo', 'Done');
+    const b = document.querySelector('#pmLiveBtn .lv-txt');
+    if (b) b.textContent = L('¡Estamos en vivo!', 'We are live!');
+    $('lvCompartirTit').textContent = L('Invita a otras personas al en vivo', 'Invite others to the live stream');
+    $('lvCompartirCopiar').textContent = L('Copiar enlace', 'Copy link');
+    $('lvCompartirOtras').textContent = L('Más opciones', 'More options');
+    $('lvCompartirCerrar').textContent = L('Cancelar', 'Cancel');
+  }
+
+  // ── Estado de la transmisión ────────────────────────────────────────
+  function enVivo() {
+    return !!(estado && estado.activo && estado.sesion && Date.now() - (Number(estado.latido) || 0) < LATIDO_MAX_MS);
+  }
+
+  function escucharEstado() {
+    db().collection(NS).doc('estado').onSnapshot(d => {
+      const antes = estado;
+      estado = d.exists ? d.data() : null;
+      pintarEstado(antes);
+    }, () => {});
+    setInterval(() => pintarEstado(estado), 30000);   // por si la tienda se cae sin cerrar
+  }
+
+  function pintarEstado(antes) {
+    const vivo = enVivo();
+    $('pmLiveBtn').classList.toggle('on', vivo);
+    textos();
+    if (abrirAlLlegar && estado !== undefined) {
+      abrirAlLlegar = false;
+      abrir(false, true);   // si no hay vivo, se abre la pantalla «no estamos en vivo» con la opción de avisos
+    }
+    if (!abierto) return;
+    if (!vivo) { terminar(); return; }
+    estuvoEnVivo = true;
+    $('lvTitulo').textContent = estado.titulo || L('En vivo', 'Live');
+    $('lvVistas').textContent = '👁 ' + (Number(estado.espectadores) || 0);
+    pintarCorazones();
+    pintarProducto();
+    if (!antes || antes.sesion !== estado.sesion || !antes.activo) { reintentos = 0; conectar(); escucharComentarios(); }
+  }
+
+  function avisoCatalogo(txt) {
+    const t = document.getElementById('sizeToast');
+    if (!t) return;
+    t.textContent = txt; t.style.display = 'block'; t.style.opacity = '1';
+    setTimeout(() => { t.style.opacity = '0'; setTimeout(() => { t.style.display = 'none'; }, 400); }, 2600);
+  }
+
+  // ── Abrir / cerrar ──────────────────────────────────────────────────
+  function abrir(porToque, aunqueNoHaya) {
+    if (!enVivo() && !aunqueNoHaya) return;
+    abierto = true;
+    estuvoEnVivo = enVivo();
+    $('pmLive').classList.add('open');
+    document.body.classList.add('pm-en-vivo');
+    document.body.style.overflow = 'hidden';
+    $('lvVideo').muted = !porToque;
+    $('lvComs').innerHTML = '';
+    sesionComs = null;
+    ultimoCorazones = null;
+    pintarCarrito();
+    try { history.pushState({ pmLive: 1 }, ''); } catch (e) {}
+    pintarEstado(null);
+  }
+
+  function cerrar(desdeHistorial) {
+    if (!abierto) return;
+    abierto = false;
+    const visor = document.getElementById('imgViewerOverlay');
+    if (visor && visor.classList.contains('open') && typeof closeImgViewer === 'function') closeImgViewer();
+    cerrarConexion();
+    if (desuscribirComs) { desuscribirComs(); desuscribirComs = null; }
+    sesionComs = null;
+    $('pmLive').classList.remove('open', 'con-prod');
+    $('lvEstado').classList.remove('on');
+    $('lvHoja').classList.remove('on');
+    document.body.classList.remove('pm-en-vivo');
+    document.body.style.overflow = '';
+    const v = $('lvVideo'); v.pause(); v.srcObject = null;
+    if (!desdeHistorial && history.state && history.state.pmLive) { try { history.back(); } catch (e) {} }
+  }
+  window.addEventListener('popstate', () => { if (abierto) cerrar(true); });
+
+  function terminar() {
+    cerrarConexion();
+    const txt = estuvoEnVivo
+      ? L('La transmisión terminó. ¡Gracias por acompañarnos!', 'The live stream has ended. Thanks for joining us!')
+      : L('Pleaseme no está en vivo ahora. ¡Vuelve pronto!', 'Pleaseme is not live right now. Come back soon!');
+    mostrarEstado(`<div style="font-size:40px">💛</div><div>${esc(txt)}</div>`,
+      L('Seguir viendo el catálogo', 'Keep browsing the catalog'), () => cerrar(), botonAvisos());
+    $('pmLive').classList.remove('con-prod');
+  }
+
+  function mostrarEstado(html, boton, accion, primero) {
+    const e = $('lvEstado');
+    e.innerHTML = html;
+    if (primero) {   // botón destacado opcional, encima del principal
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'lv-btn-oro'; b.textContent = primero.txt; b.onclick = primero.accion;
+      e.appendChild(b);
+    }
+    if (boton) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = boton; b.onclick = accion;
+      e.appendChild(b);
+    }
+    e.classList.add('on');
+  }
+  const cargando = txt => mostrarEstado(`<div class="lv-spin"></div><div>${esc(txt)}</div>`);
+  const ocultarEstado = () => $('lvEstado').classList.remove('on');
+
+  // ── Video (WebRTC: la clienta ofrece, la tienda responde) ──────────
+  async function servidoresIce() {
+    if (iceServers) return iceServers;
+    // config/envivo_ice → { credencialesUrl }: enlace de Metered con sus servidores STUN + TURN.
+    // El TURN hace de puente cuando la clienta está con datos móviles y la conexión directa no pasa.
+    let cfg = {};
+    try { const d = await db().collection('config').doc('envivo_ice').get(); if (d.exists) cfg = d.data() || {}; } catch (e) {}
+    if (cfg.credencialesUrl) {
+      try {
+        const r = await fetch(cfg.credencialesUrl, { cache: 'no-store' });
+        const lista = r.ok ? await r.json() : null;
+        if (Array.isArray(lista) && lista.length) return (iceServers = [{ urls: 'stun:stun.l.google.com:19302' }].concat(lista));
+      } catch (e) { console.warn('[En vivo] Credenciales TURN:', e); }
+    }
+    if (Array.isArray(cfg.iceServers) && cfg.iceServers.length) return (iceServers = ICE_POR_DEFECTO.concat(cfg.iceServers));
+    return ICE_POR_DEFECTO;   // sin guardar: se vuelve a intentar en la próxima conexión
+  }
+
+  function esperarIce(conexion, ms) {
+    return new Promise(listo => {
+      if (conexion.iceGatheringState === 'complete') return listo();
+      const t = setTimeout(listo, ms);
+      conexion.addEventListener('icegatheringstatechange', () => {
+        if (conexion.iceGatheringState === 'complete') { clearTimeout(t); listo(); }
+      });
+    });
+  }
+
+  function cerrarConexion() {
+    clearTimeout(reconTimer); clearTimeout(sinRespuestaTimer);
+    if (desuscribirMio) { desuscribirMio(); desuscribirMio = null; }
+    if (pc) { try { pc.close(); } catch (e) {} pc = null; }
+    if (miId && estado && estado.sesion) {
+      db().collection(NS + '_sesiones').doc(estado.sesion).collection('espectadores').doc(miId).delete().catch(() => {});
+    }
+    miId = null;
+  }
+
+  async function conectar() {
+    cerrarConexion();
+    if (!abierto || !enVivo()) return;
+    cargando(L('Conectando con la transmisión…', 'Connecting to the live stream…'));
+    const sesion = estado.sesion;
+    const conexion = new RTCPeerConnection({ iceServers: await servidoresIce() });
+    pc = conexion;
+    conexion.addTransceiver('video', { direction: 'recvonly' });
+    conexion.addTransceiver('audio', { direction: 'recvonly' });
+    const flujo = new MediaStream();
+    conexion.ontrack = e => {
+      flujo.addTrack(e.track);
+      const v = $('lvVideo');
+      if (v.srcObject !== flujo) v.srcObject = flujo;
+      reproducir();
+    };
+    conexion.onconnectionstatechange = () => {
+      if (pc !== conexion) return;
+      const s = conexion.connectionState;
+      if (s === 'connected') { reintentos = 0; clearTimeout(sinRespuestaTimer); ocultarEstado(); }
+      else if (s === 'failed') reconectar(800);
+      else if (s === 'disconnected') reconectar(5000);
+    };
+    try {
+      await conexion.setLocalDescription(await conexion.createOffer());
+      await esperarIce(conexion, 4000);
+      if (pc !== conexion) return;
+      const ref = db().collection(NS + '_sesiones').doc(sesion).collection('espectadores').doc();
+      miId = ref.id;
+      await ref.set({ nombre: nombreVisible() || '', offer: conexion.localDescription.sdp, tms: Date.now() });
+      desuscribirMio = ref.onSnapshot(d => {
+        const x = d.data();
+        if (pc === conexion && x && x.answer && conexion.signalingState === 'have-local-offer') {
+          conexion.setRemoteDescription({ type: 'answer', sdp: x.answer }).catch(() => reconectar(1500));
+        }
+      }, () => {});
+      sinRespuestaTimer = setTimeout(() => {
+        if (pc === conexion && conexion.connectionState !== 'connected') reconectar(0);
+      }, 20000);
+    } catch (e) {
+      console.warn('[En vivo] No se pudo conectar:', e);
+      reconectar(3000);
+    }
+  }
+
+  function reconectar(ms) {
+    clearTimeout(reconTimer);
+    reconTimer = setTimeout(() => {
+      if (!abierto || !enVivo()) return;
+      if (pc && pc.connectionState === 'connected') return;
+      reintentos++;
+      if (reintentos > 5) {
+        cerrarConexion();
+        mostrarEstado(`<div>${esc(L('No pudimos conectar con la transmisión. Revisa tu conexión a internet.', 'We could not connect to the live stream. Check your internet connection.'))}</div>`,
+          L('Reintentar', 'Try again'), () => { reintentos = 0; conectar(); });
+        return;
+      }
+      conectar();
+    }, ms);
+  }
+
+  function reproducir() {
+    const v = $('lvVideo');
+    const p = v.play();
+    if (p && p.catch) p.then(() => { $('lvSonido').classList.toggle('on', v.muted); }).catch(() => {
+      v.muted = true;
+      $('lvSonido').classList.add('on');
+      v.play().catch(() => {});
+    });
+  }
+  function activarSonido() {
+    const v = $('lvVideo');
+    v.muted = false;
+    v.play().catch(() => {});
+    $('lvSonido').classList.remove('on');
+  }
+
+  // ── Comentarios ─────────────────────────────────────────────────────
+  function escucharComentarios() {
+    if (!enVivo() || sesionComs === estado.sesion) return;
+    if (desuscribirComs) desuscribirComs();
+    sesionComs = estado.sesion;
+    $('lvComs').innerHTML = '';
+    desuscribirComs = db().collection(NS + '_sesiones').doc(sesionComs).collection('comentarios')
+      .orderBy('tms').limitToLast(25)
+      .onSnapshot(s => s.docChanges().forEach(c => { if (c.type === 'added') pintarComentario(c.doc.data()); }), () => {});
+  }
+
+  function pintarComentario(c) {
+    const caja = $('lvComs');
+    const d = document.createElement('div');
+    const tipo = ['pedido', 'tienda', 'sistema'].includes(c.tipo) ? c.tipo : '';
+    d.className = 'lv-com ' + tipo;
+    d.innerHTML = tipo === 'sistema' ? esc(c.texto) : `<b>${esc(c.nombre || '—')}</b>${esc(c.texto)}`;
+    // En orden de hora: el comentario propio aparece al instante, antes de que lleguen otros que fueron primero
+    d.dataset.tms = Number(c.tms) || Date.now();
+    let sig = null;
+    for (const x of caja.children) { if (Number(x.dataset.tms) > Number(d.dataset.tms)) { sig = x; break; } }
+    caja.insertBefore(d, sig);
+    while (caja.children.length > 25) caja.removeChild(caja.firstChild);
+  }
+
+  function nombreVisible() {
+    try { const c = typeof clienteRegistrado === 'function' ? clienteRegistrado() : null; if (c && c.nombre) return String(c.nombre).split(' ')[0]; } catch (e) {}
+    try { return localStorage.getItem('pm_live_nombre') || ''; } catch (e) { return ''; }
+  }
+
+  function pedirNombre() {
+    return new Promise(listo => {
+      const hoja = $('lvHoja'), inp = $('lvNombre');
+      hoja.classList.add('on');
+      setTimeout(() => inp.focus(), 50);
+      const ok = () => {
+        const n = inp.value.trim().slice(0, 30);
+        if (!n) return inp.focus();
+        try { localStorage.setItem('pm_live_nombre', n); } catch (e) {}
+        hoja.classList.remove('on');
+        inp.onkeydown = null;
+        listo(n);
+      };
+      $('lvNombreOk').onclick = ok;
+      inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); ok(); } };
+    });
+  }
+
+  async function comentar(tipo, texto) {
+    if (!enVivo()) return false;
+    if (tipo === 'comentario' && Date.now() - ultimoComentario < 1500) { aviso(L('Espera un momento…', 'Wait a moment…')); return false; }
+    let nombre = nombreVisible();
+    if (!nombre) nombre = await pedirNombre();
+    ultimoComentario = Date.now();
+    try {
+      await db().collection(NS + '_sesiones').doc(estado.sesion).collection('comentarios')
+        .add({ nombre, texto: String(texto).slice(0, 150), tipo, tms: Date.now(), espectador: miId || '' });
+      return true;
+    } catch (e) { aviso(L('No se pudo enviar', 'Could not send')); return false; }
+  }
+
+  function aviso(txt) {
+    const a = $('lvAviso');
+    a.textContent = txt; a.classList.add('on');
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(() => a.classList.remove('on'), 1800);
+  }
+
+  // ── Corazones ───────────────────────────────────────────────────────
+  function soltarCorazon() {
+    const h = document.createElement('div');
+    h.className = 'lv-corazon';
+    h.textContent = ['❤️', '💛', '🧡', '💖', '✨'][Math.floor(Math.random() * 5)];
+    h.style.setProperty('--dx', (Math.random() * 70 - 50).toFixed(0) + 'px');
+    document.querySelector('#pmLive .lv-stage').appendChild(h);
+    setTimeout(() => h.remove(), 2500);
+  }
+
+  function corazon() {
+    if (!enVivo()) return;
+    soltarCorazon();
+    corazonesPend++;
+    $('lvCorNum').textContent = formatoNum((Number(estado.corazones) || 0) + corazonesPend);
+    if (!corazonesTimer) corazonesTimer = setTimeout(enviarCorazones, 3000);   // se juntan los toques: menos escrituras
+  }
+
+  function enviarCorazones() {
+    corazonesTimer = null;
+    const n = corazonesPend;
+    if (!n || !enVivo()) { corazonesPend = 0; return; }
+    corazonesPend = 0;
+    propiosSinVer += n;
+    db().collection(NS).doc('estado').update({ corazones: FV().increment(n) }).catch(() => { propiosSinVer -= n; });
+  }
+
+  function pintarCorazones() {
+    const total = Number(estado.corazones) || 0;
+    if (ultimoCorazones !== null && total > ultimoCorazones) {
+      const delta = total - ultimoCorazones;
+      const propios = Math.min(delta, propiosSinVer);
+      propiosSinVer -= propios;
+      const ajenos = Math.min(delta - propios, 12);
+      for (let i = 0; i < ajenos; i++) setTimeout(soltarCorazon, i * 160);
+    }
+    ultimoCorazones = total;
+    $('lvCorNum').textContent = formatoNum(total + corazonesPend);
+  }
+
+  const formatoNum = n => n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n);
+
+  // ── Producto que se está mostrando ──────────────────────────────────
+  function pintarProducto() {
+    const p = estado.producto;
+    $('pmLive').classList.toggle('con-prod', !!(p && p.id));
+    if (!p || !p.id) return;
+    const local = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(p.id));
+    const foto = (local && local.photo) || p.photo || '';
+    const img = $('lvProdImg');
+    if (img.getAttribute('src') !== foto) {
+      if (foto) img.src = foto; else img.removeAttribute('src');
+      const ov = document.getElementById('imgViewerOverlay');
+      if (foto && ov && ov.classList.contains('open') && typeof openImgViewer === 'function') openImgViewer(foto);
+    }
+    $('lvProdNom').textContent = (local && local.name) || p.name || '';
+    $('lvProdPrecio').textContent = '$' + ((local && local.price) || p.price || '');
+    const agotado = local && local.sold_out;
+    $('lvProdBtn').disabled = !!agotado;
+    $('lvProdBtn').textContent = agotado ? L('Agotado', 'Sold out') : L('🛒 Lo quiero', '🛒 I want it');
+  }
+
+  // La clienta abre la foto de la pieza que se está mostrando en grande y la amplía
+  // (visor del catálogo: pellizcar o doble toque en el teléfono, rueda del ratón en la computadora).
+  function verFotoDestacado() {
+    const src = $('lvProdImg').getAttribute('src');
+    if (!src || typeof openImgViewer !== 'function') return;
+    openImgViewer(src);
+    const hint = document.getElementById('imgViewerHint');
+    if (hint) hint.textContent = L('Pellizca o doble toque para ampliar', 'Pinch or double tap to zoom');
+  }
+
+  function agregarDestacado() {
+    const p = estado && estado.producto;
+    if (!p || !p.id) return;
+    const local = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(p.id));
+    if (!local) { aviso(L('Esta pieza aún no carga, intenta de nuevo', 'This item is still loading, try again')); return; }
+    if (local.sold_out) return;
+    const cat = String(local.category || '').toLowerCase();
+    // Anillos y collares necesitan talla: se abre su ficha (queda encima del video)
+    if ((cat === 'anillos' || cat === 'collares') && typeof openModal === 'function') { openModal(local.id); return; }
+    addToCart(local.id, '', 1);
+  }
+
+  // Todo lo que se agrega desde el vivo avisa a la tienda en los comentarios
+  const addToCartOriginal = window.addToCart;
+  if (typeof addToCartOriginal === 'function') {
+    window.addToCart = function (id, customMedida, qty) {
+      const r = addToCartOriginal.apply(this, arguments);
+      if (abierto && enVivo()) {
+        const local = (typeof products !== 'undefined' ? products : []).find(x => String(x.id) === String(id));
+        const nombre = local ? local.name : '';
+        aviso(L('✓ Agregado a tu selección', '✓ Added to your selection'));
+        comentar('pedido', '🛒 ' + L('quiere', 'wants') + ' ' + nombre + (customMedida ? ' (' + customMedida + ')' : '') + ((qty || 1) > 1 ? ' ×' + qty : ''));
+      }
+      pintarCarrito();
+      return r;
+    };
+  }
+
+  function pintarCarrito() {
+    const n = typeof cartCount === 'function' ? cartCount() : 0;
+    const b = $('lvCartNum');
+    if (!b) return;
+    b.textContent = n; b.hidden = !n;
+  }
+  const updateCartUIOriginal = window.updateCartUI;
+  if (typeof updateCartUIOriginal === 'function') {
+    window.updateCartUI = function () { const r = updateCartUIOriginal.apply(this, arguments); pintarCarrito(); return r; };
+  }
+
+  // ── Compartir el en vivo ───────────────────────────────────────────
+  // El enlace abre el catálogo directo en la transmisión (?envivo=1).
+  function enlaceVivo() {
+    return location.origin + location.pathname + (NS === 'envivo' ? '?envivo=1' : '?envivo_prueba&envivo=1');
+  }
+  function textoCompartir() {
+    const t = estado && estado.titulo ? ' «' + estado.titulo + '»' : '';
+    return L('🔴 ¡Pleaseme está en vivo' + t + '! Entra a ver las piezas en directo 💛', '🔴 Pleaseme is live' + t + '! Come see the pieces 💛');
+  }
+  function compartir() {
+    $('lvCompartirHoja').classList.add('on');
+    $('lvCompartirMas').hidden = !navigator.share;
+  }
+  function compartirPor(via) {
+    const url = enlaceVivo(), texto = textoCompartir();
+    $('lvCompartirHoja').classList.remove('on');
+    if (via === 'whatsapp') { window.open('https://wa.me/?text=' + encodeURIComponent(texto + '\n' + url), '_blank'); return; }
+    if (via === 'facebook') { window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank'); return; }
+    if (via === 'mas' && navigator.share) { navigator.share({ title: 'Pleaseme en vivo', text: texto, url }).catch(() => {}); return; }
+    const copiado = () => aviso(L('✓ Enlace copiado', '✓ Link copied'));
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texto + ' ' + url).then(copiado).catch(() => prompt(L('Copia el enlace:', 'Copy the link:'), url));
+    else prompt(L('Copia el enlace:', 'Copy the link:'), url);
+  }
+
+  // ── Avisos «estamos en vivo» (Web Push) ────────────────────────────
+  // La clienta acepta los avisos una vez; su suscripción se guarda en push_suscripciones
+  // y la función avisoEnVivo (functions/index.js) le manda la notificación cuando la
+  // tienda inicia un en vivo, aunque tenga el catálogo cerrado.
+  // En iPhone solo funciona con el catálogo instalado en la pantalla de inicio (iOS 16.4+).
+  const VAPID_PUBLICA = 'BCufZQuMjHVe3_snEmIHtOX4NdjmtGiTdlVQ5pYXz7P4VfYtde07Xp_ZzKNtgUxv2RadH9x2gzEKigDTsxOFNqE';
+  const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  const INVITACION_KEY = 'pm_avisos_envivo_no';
+
+  function claveBytes(b64) {
+    const s = atob((b64 + '='.repeat((4 - b64.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(s, c => c.charCodeAt(0));
+  }
+  async function idSuscripcion(endpoint) {
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+    return [...new Uint8Array(h)].slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function suscribirPush() {
+    if (!PUSH_OK || Notification.permission !== 'granted' || !db()) return false;
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: claveBytes(VAPID_PUBLICA) });
+      const j = sub.toJSON(), id = await idSuscripcion(j.endpoint);
+      const datos = { endpoint: j.endpoint, keys: j.keys, lang: typeof _lang !== 'undefined' ? _lang : 'es', actualizado: Date.now() };
+      if (NS !== 'envivo') datos.prueba = true;   // con ?envivo_prueba: también recibe los avisos de prueba
+      const c = typeof clienteRegistrado === 'function' ? clienteRegistrado() : null;
+      if (c && c.id) datos.cliente = c.id;
+      // Se vuelve a guardar si cambió o cada semana (para que siga vigente)
+      const firma = id + '|' + (datos.prueba ? 1 : 0) + '|' + (datos.cliente || '');
+      let previa = {};
+      try { previa = JSON.parse(localStorage.getItem('pm_push') || '{}'); } catch (e) {}
+      if (previa.firma !== firma || Date.now() - (previa.ts || 0) > 7 * 864e5) {
+        await db().collection('push_suscripciones').doc(id).set(datos, { merge: true });
+        localStorage.setItem('pm_push', JSON.stringify({ firma, ts: Date.now() }));
+      }
+      return true;
+    } catch (e) { console.warn('[Avisos en vivo]', e); return false; }
+  }
+  async function activarAvisos() {
+    if (!PUSH_OK) return false;
+    let p = Notification.permission;
+    if (p === 'default') { try { p = await Notification.requestPermission(); } catch (e) {} }
+    if (p !== 'granted') {
+      aviso(L('Los avisos están bloqueados en tu navegador', 'Notifications are blocked in your browser'));
+      return false;
+    }
+    const ok = await suscribirPush();
+    try { localStorage.removeItem(INVITACION_KEY); } catch (e) {}
+    ocultarInvitacion();
+    if (ok) { aviso(L('🔔 ¡Listo! Te avisaremos cuando estemos en vivo', '🔔 Done! We will let you know when we go live')); avisoCatalogo(L('🔔 Te avisaremos cuando estemos en vivo', '🔔 We will let you know when we go live')); }
+    if (abierto && !enVivo()) terminar();
+    return ok;
+  }
+  // Botón para las pantallas «terminó» / «no estamos en vivo»
+  function botonAvisos() {
+    if (!PUSH_OK || Notification.permission !== 'default') return null;
+    return { txt: L('🔔 Avísame del próximo en vivo', '🔔 Notify me of the next live'), accion: activarAvisos };
+  }
+
+  // Invitación discreta en el catálogo (una vez; si dice «Ahora no», vuelve en 14 días)
+  function invitarAvisos() {
+    if (!PUSH_OK || Notification.permission !== 'default' || abierto || enVivo()) return;
+    try { if (Date.now() - Number(localStorage.getItem(INVITACION_KEY) || 0) < 14 * 864e5) return; } catch (e) {}
+    const c = $('pmAvisoCard');
+    c.querySelector('b').textContent = L('¿Te avisamos cuando estemos en vivo?', 'Want a heads-up when we go live?');
+    c.querySelector('span').textContent = L('Mostramos piezas nuevas en directo y puedes pedirlas al momento.', 'We show new pieces live and you can order them right away.');
+    $('pmAvisoSi').textContent = L('🔔 Avísame', '🔔 Notify me');
+    $('pmAvisoNo').textContent = L('Ahora no', 'Not now');
+    c.classList.add('on');
+  }
+  function ocultarInvitacion() { const c = $('pmAvisoCard'); if (c) c.classList.remove('on'); }
+
+  function iniciarAvisos() {
+    if (!PUSH_OK) return;
+    suscribirPush();
+    // Si da permiso por otro camino (p. ej. el aviso de ofertas de la app instalada)
+    try { navigator.permissions.query({ name: 'notifications' }).then(s => { s.onchange = () => suscribirPush(); }).catch(() => {}); } catch (e) {}
+    setTimeout(invitarAvisos, 40000);
+  }
+
+  window.addEventListener('pagehide', () => { if (abierto) cerrarConexion(); });
+
+  const setLangOriginal = window.setLang;
+  if (typeof setLangOriginal === 'function') {
+    window.setLang = function () { const r = setLangOriginal.apply(this, arguments); textos(); if (abierto && enVivo()) pintarProducto(); return r; };
+  }
+
+  montar();
+  if (db()) { escucharEstado(); iniciarAvisos(); }
 })();
 </script>
 

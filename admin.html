@@ -1783,6 +1783,37 @@ textarea { resize: vertical; min-height: 80px; }
   margin-bottom: 32px;
 }
 
+/* ─── EN VIVO ─── */
+.ev-nav-punto { width: 8px; height: 8px; border-radius: 50%; background: #ff3b5c; margin-left: auto; box-shadow: 0 0 0 0 rgba(255,59,92,.6); animation: evPulso 1.6s infinite; }
+.ev-nav-punto[hidden] { display: none; }
+@keyframes evPulso { 0% { box-shadow: 0 0 0 0 rgba(255,59,92,.6); } 70% { box-shadow: 0 0 0 8px rgba(255,59,92,0); } 100% { box-shadow: 0 0 0 0 rgba(255,59,92,0); } }
+.mob-nav-vivo { color: #ff6b81 !important; }
+/* 7 botones en el menú inferior del teléfono: que quepan todos */
+#mobileNav .mob-nav-btn { min-width: 0; padding: 8px 2px; letter-spacing: .4px; white-space: nowrap; }
+#mobileNav .mob-nav-btn.mob-center { flex: none; padding: 0; }
+.ev-hero { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 24px; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.ev-hero.vivo { border-color: rgba(255,59,92,.6); background: linear-gradient(120deg, rgba(255,59,92,.12), var(--surface) 60%); }
+.ev-hero-txt { flex: 1; min-width: 220px; }
+.ev-estado { font-family: 'Cormorant Garamond', serif; font-size: 26px; color: var(--text); }
+.ev-hero.vivo .ev-estado { color: #ff6b81; }
+.ev-detalle { font-size: 12px; color: var(--text-muted); margin-top: 4px; line-height: 1.6; }
+.ev-detalle button { margin-top: 8px; background: none; border: 1px solid rgba(255,107,129,.5); color: #ff6b81; padding: 6px 12px; font-size: 11px; cursor: pointer; }
+.ev-btn-vivo { display: inline-flex; align-items: center; gap: 8px; padding: 15px 28px; border-radius: 999px; background: #ff3b5c; color: #fff; text-decoration: none;
+  font-family: 'Montserrat', sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 1px; box-shadow: 0 8px 24px rgba(255,59,92,.35); transition: transform .15s; }
+.ev-btn-vivo:hover { transform: translateY(-1px); }
+.ev-ayuda { font-size: 12.5px; color: var(--text-muted); line-height: 1.7; margin: 0 0 18px; max-width: 760px; }
+.ev-ayuda b { color: var(--text); }
+.ev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.ev-num { font-family: 'Cormorant Garamond', serif; font-size: 44px; color: var(--gold-light); line-height: 1; margin: 6px 0; }
+.ev-nota { font-size: 11.5px; color: var(--text-muted); line-height: 1.6; margin-top: 8px; }
+.ev-link { width: 100%; margin: 10px 0; padding: 9px 12px; border: 1px solid var(--border); background: var(--bg2); color: var(--text); font-size: 12px; outline: none; }
+.ev-share { display: flex; gap: 8px; flex-wrap: wrap; }
+.ev-hist { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.ev-hist:last-child { border-bottom: none; }
+.ev-hist b { color: var(--text); font-weight: 600; }
+.ev-hist span { color: var(--text-muted); white-space: nowrap; }
+@media (max-width: 768px) { .ev-hero { padding: 18px; } .ev-btn-vivo { width: 100%; justify-content: center; } }
+
 /* ─── PEDIDOS ─── */
 .pedidos-toolbar { display:flex; gap:10px; align-items:center; margin-bottom:20px; flex-wrap:wrap; }
 .pedidos-search {
@@ -2138,6 +2169,11 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
         Pedidos
         <span class="nav-pedidos-badge" id="navPedidosBadge" hidden title="Pedidos nuevos sin ver"></span>
+      </button>
+      <button class="nav-item" onclick="goTo('envivo')" id="nav-envivo">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>
+        En vivo
+        <span class="ev-nav-punto" id="evNavPunto" hidden title="Estás en vivo"></span>
       </button>
       <button class="nav-item" onclick="goTo('clientes')" id="nav-clientes">
         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
@@ -2888,6 +2924,39 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
       </div>
       <div class="cli-resumen" id="clientesResumen"></div>
       <div id="clientesLista"><p class="pedidos-empty">Cargando clientes…</p></div>
+    </div>
+
+    <!-- PAGE: EN VIVO (la transmisión se hace en envivo.html) -->
+    <div class="page" id="page-envivo">
+      <div class="ev-hero" id="evHero">
+        <div class="ev-hero-txt">
+          <div class="ev-estado" id="evEstado">Revisando…</div>
+          <div class="ev-detalle" id="evDetalle"></div>
+        </div>
+        <a class="ev-btn-vivo" id="evIniciar" href="envivo.html">🔴 Iniciar en vivo</a>
+      </div>
+      <p class="ev-ayuda">Al tocar <b>Iniciar en vivo</b> se abre la cámara. Ahí escribes el título, eliges las piezas que vas a mostrar y empiezas cuando estés lista. En el momento en que inicies, <b>las clientas con avisos activados reciben una notificación</b> «🔴 ¡Pleaseme está en vivo!».</p>
+      <div class="ev-grid">
+        <div class="contact-card">
+          <div class="contact-card-title">🔔 Avisos a clientas</div>
+          <div class="ev-num" id="evSuscritas">—</div>
+          <p class="ev-nota">dispositivos con los avisos de «en vivo» activados. El catálogo se los ofrece a las clientas con un mensaje «¿Te avisamos cuando estemos en vivo?». En iPhone solo funcionan si tienen el catálogo instalado en la pantalla de inicio.</p>
+        </div>
+        <div class="contact-card">
+          <div class="contact-card-title">↗ Compartir el en vivo</div>
+          <input class="ev-link" id="evLink" readonly onclick="this.select()">
+          <div class="ev-share">
+            <button class="btn btn-primary" type="button" onclick="compartirEnVivo('whatsapp')">WhatsApp</button>
+            <button class="btn btn-outline" type="button" onclick="compartirEnVivo('facebook')">Facebook</button>
+            <button class="btn btn-outline" type="button" onclick="compartirEnVivo('copiar')">Copiar enlace</button>
+          </div>
+          <p class="ev-nota">Quien abra el enlace entra directo a la transmisión. Las clientas también pueden compartirla desde el botón ↗ del en vivo.</p>
+        </div>
+      </div>
+      <div class="contact-card ev-hist-card">
+        <div class="contact-card-title">Transmisiones anteriores</div>
+        <div id="evHistorial"><p class="pedidos-empty">Cargando…</p></div>
+      </div>
     </div>
 
     <!-- PAGE: FACTURAS (app de facturación embebida; se carga al abrirla) -->
@@ -3872,7 +3941,7 @@ function goTo(page) {
   document.getElementById('page-' + page).classList.add('active');
   document.getElementById('nav-' + page).classList.add('active');
 
-  const titles = { productos: 'Productos', contacto: 'Información de contacto', banner: 'Banner de anuncio', visitas: 'Visitas al catálogo', info: 'Información del catálogo', config: 'Configuración · API Keys', pedidos: 'Pedidos de clientes', clientes: 'Clientes', ofertas: 'Ofertas de temporada', facturas: 'Facturación' };
+  const titles = { productos: 'Productos', contacto: 'Información de contacto', banner: 'Banner de anuncio', visitas: 'Visitas al catálogo', info: 'Información del catálogo', config: 'Configuración · API Keys', pedidos: 'Pedidos de clientes', clientes: 'Clientes', envivo: 'Transmisión en vivo', ofertas: 'Ofertas de temporada', facturas: 'Facturación' };
   document.getElementById('topbarTitle').textContent = titles[page] || '';
 
   const topAction = document.getElementById('topbarAction');
@@ -3882,6 +3951,7 @@ function goTo(page) {
   if (page === 'config') { fillCloudinaryForm(); llenarVerificacionWA(); llenarAvisoPedidosWA(); llenarBandejaWA(); }
   if (page === 'pedidos') loadPedidos();
   if (page === 'clientes') loadClientesCat();
+  if (page === 'envivo') loadEnVivo();
   if (page === 'ofertas') loadOfertas();
   if (page === 'facturas') {
     const frame = document.getElementById('facturasFrame');
@@ -3893,6 +3963,78 @@ function goTo(page) {
   } else {
     topAction.style.display = 'none';
   }
+}
+
+// ─── EN VIVO ─────────────────────────────────────────────────────────
+// La transmisión se hace en envivo.html (misma pestaña: no vuelve a pedir la contraseña).
+// Aquí: estado del en vivo, avisos activados, enlace para compartir e historial.
+let _evEstado = null, _evEscuchando = false;
+const _EV_LATIDO_MAX = 2 * 60 * 1000;
+const _evEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function _evEnlace() { return location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '') + '?envivo=1'; }
+function _evVivo(e) { return !!(e && e.activo && e.sesion && Date.now() - (Number(e.latido) || 0) < _EV_LATIDO_MAX); }
+
+function escucharEnVivoAdmin() {
+  if (_evEscuchando) return;
+  _evEscuchando = true;
+  _db.collection('envivo').doc('estado').onSnapshot(d => { _evEstado = d.exists ? d.data() : null; pintarEnVivoAdmin(); }, () => {});
+  setInterval(pintarEnVivoAdmin, 30000);
+}
+
+function pintarEnVivoAdmin() {
+  const e = _evEstado, vivo = _evVivo(e);
+  const punto = document.getElementById('evNavPunto');
+  if (punto) punto.hidden = !vivo;
+  const hero = document.getElementById('evHero');
+  if (!hero) return;
+  hero.classList.toggle('vivo', vivo);
+  const est = document.getElementById('evEstado'), det = document.getElementById('evDetalle'), btn = document.getElementById('evIniciar');
+  if (vivo) {
+    const min = Math.max(0, Math.round((Date.now() - (Number(e.inicioMs) || Date.now())) / 60000));
+    est.textContent = '🔴 Estás en vivo';
+    det.innerHTML = (e.titulo ? '«' + _evEsc(e.titulo) + '» · ' : '') + 'hace ' + min + ' min · 👁 ' + (Number(e.espectadores) || 0) + ' · ❤️ ' + (Number(e.corazones) || 0)
+      + '<br><button type="button" onclick="forzarFinEnVivo()">Terminar desde aquí (si se cerró la cámara)</button>';
+    btn.textContent = '↩ Volver a la transmisión';
+  } else {
+    est.textContent = 'No estás en vivo';
+    det.textContent = e && e.finMs ? 'Última transmisión: ' + new Date(e.finMs).toLocaleString('es') : 'Aún no has hecho ninguna transmisión.';
+    btn.textContent = '🔴 Iniciar en vivo';
+  }
+}
+
+async function forzarFinEnVivo() {
+  if (!confirm('¿Terminar el en vivo? Las clientas verán que terminó.')) return;
+  try { await _db.collection('envivo').doc('estado').set({ activo: false, finMs: Date.now(), espectadores: 0, producto: null }, { merge: true }); showToast('En vivo terminado'); }
+  catch (e) { showToast('No se pudo terminar: ' + e.message); }
+}
+
+async function loadEnVivo() {
+  escucharEnVivoAdmin();
+  pintarEnVivoAdmin();
+  document.getElementById('evLink').value = _evEnlace();
+  try {
+    const s = await _db.collection('push_suscripciones').get();
+    document.getElementById('evSuscritas').textContent = s.docs.filter(d => !d.data().prueba).length;
+  } catch (e) { document.getElementById('evSuscritas').textContent = '—'; }
+  const box = document.getElementById('evHistorial');
+  try {
+    const s = await _db.collection('envivo_sesiones').orderBy('inicioMs', 'desc').limit(8).get();
+    if (s.empty) { box.innerHTML = '<p class="pedidos-empty">Todavía no hay transmisiones.</p>'; return; }
+    box.innerHTML = s.docs.map(d => {
+      const x = d.data(), ini = Number(x.inicioMs) || 0;
+      const dur = x.finMs ? Math.max(1, Math.round((x.finMs - ini) / 60000)) + ' min' : 'sin terminar';
+      const av = x.avisos ? ' · 🔔 ' + x.avisos.enviados + ' avisos' : '';
+      return '<div class="ev-hist"><b>' + _evEsc(x.titulo || 'Sin título') + '</b><span>' + (ini ? new Date(ini).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' }) : '') + ' · ' + dur + av + '</span></div>';
+    }).join('');
+  } catch (e) { box.innerHTML = '<p class="pedidos-empty">No se pudo cargar el historial.</p>'; }
+}
+
+function compartirEnVivo(via) {
+  const url = _evEnlace(), e = _evEstado;
+  const texto = '🔴 ¡Estamos en vivo' + (e && e.titulo && _evVivo(e) ? ' «' + e.titulo + '»' : '') + '! Entra a ver las piezas en directo 💛';
+  if (via === 'whatsapp') return window.open('https://wa.me/?text=' + encodeURIComponent(texto + '\n' + url), '_blank');
+  if (via === 'facebook') return window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url), '_blank');
+  navigator.clipboard.writeText(texto + ' ' + url).then(() => showToast('Enlace copiado')).catch(() => prompt('Copia el enlace:', url));
 }
 
 // ─── PEDIDOS ─────────────────────────────────────────────────────────
@@ -6267,6 +6409,10 @@ document.addEventListener('keydown', e => {
     <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 11.5 19.79 19.79 0 01.12 2.86 2 2 0 012.11.68h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.91 8.09a16 16 0 006 6l.61-.54a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 16.92z"/></svg>
     Contacto
   </button>
+  <button class="mob-nav-btn mob-nav-vivo" id="mob-nav-envivo" onclick="mobGoTo('envivo')">
+    <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>
+    En vivo
+  </button>
   <button class="mob-nav-btn" id="mob-nav-clientes" onclick="mobGoTo('clientes')">
     <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
     Clientes
@@ -6299,6 +6445,7 @@ function mobGoTo(page) {
     visitas:   'Visitas',
     info:      'Información',
     clientes:  'Clientes',
+    envivo:    'En vivo',
     facturas:  'Facturas'
   };
   const titleEl = document.getElementById('mobPageTitle');

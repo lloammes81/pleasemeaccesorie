@@ -14,16 +14,22 @@ self.addEventListener('message', e => {
   if (e.data && e.data.tipo === 'limpiar-caducadas') e.waitUntil(limpiarCaducadas());
 });
 
-// Listo para avisos enviados desde un servidor (Web Push): {title, body, url, expira}
+// Avisos enviados desde un servidor (Web Push): {title, body, url, tag, expira}
+// tag «envivo»: la tienda empezó una transmisión (función avisoEnVivo); al tocarlo abre el vivo.
+function datosPush(e) {
+  try { return e.data ? e.data.json() : {}; } catch (err) { return { body: e.data && e.data.text() }; }
+}
 self.addEventListener('push', e => {
-  let d = {};
-  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
+  const d = datosPush(e);
+  const envivo = d.tag === 'envivo';
   const expira = Number(d.expira) || Date.now() + 24 * 60 * 60 * 1000;
   e.waitUntil(limpiarCaducadas().then(() => {
     if (expira <= Date.now()) return;
     return self.registration.showNotification(d.title || '✨ Pleaseme', {
       body: d.body || '', icon: './pleaseme.png', badge: './pleaseme.png',
-      tag: d.tag || 'temporada-nuevos', renotify: true, data: { url: d.url || './index.html?abrir=temporada', expira }
+      tag: d.tag || 'temporada-nuevos', renotify: true, vibrate: envivo ? [300, 100, 300, 100, 300] : [200, 100, 200],
+      requireInteraction: envivo,
+      data: { url: d.url || (envivo ? './index.html?envivo=1' : './index.html?abrir=temporada'), expira }
     });
   }));
 });
@@ -98,6 +104,7 @@ self.addEventListener('periodicsync', e => {
 });
 
 self.addEventListener('push', e => {
+  if (datosPush(e).tag === 'envivo') return;   // el aviso de «en vivo» no cuenta como pieza nueva
   e.waitUntil(leerBadge().then(est => {
     const n = ((est && est.pendientes) || 0) + 1;
     return guardarBadge({ conocidos: (est && est.conocidos) || [], pendientes: n }).then(() => ponerBadge(n));
