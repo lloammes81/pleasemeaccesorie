@@ -468,11 +468,14 @@
   // mismo que reciben las clientas. «Normal» envía la cámara directo, sin procesar.
   const FILTROS = [
     { id: 'normal',  nombre: 'Normal',   ico: '⭕', fondo: '#333' },
-    { id: 'belleza', nombre: 'Belleza',  ico: '🌸', fondo: 'linear-gradient(135deg,#f7b2c4,#f3d1a8)', p: { be: .8, br: 1.07, sa: 1.05, ca: .15 } },
+    { id: 'joven',   nombre: 'Joven',    ico: '💆‍♀️', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', p: { be: 1, lu: .7, br: 1.06, sa: 1.05, ro: .3, gw: .15 } },
+    { id: 'porcelana', nombre: 'Porcelana', ico: '🤍', fondo: 'linear-gradient(135deg,#fff,#f3e3dc)', p: { be: 1, lu: 1, br: 1.1, sa: .92, co: .96, gw: .25 } },
+    { id: 'glow',    nombre: 'Glow',     ico: '🌟', fondo: 'linear-gradient(135deg,#ffe29f,#ffa99f)', p: { be: .8, lu: .5, gw: .45, br: 1.04, ca: .2, ro: .2 } },
+    { id: 'belleza', nombre: 'Belleza',  ico: '🌸', fondo: 'linear-gradient(135deg,#f7b2c4,#f3d1a8)', p: { be: .75, lu: .4, br: 1.07, sa: 1.05, ca: .15 } },
     { id: 'joyas',   nombre: 'Joyas',    ico: '💎', fondo: 'linear-gradient(135deg,#6ad0ff,#f0d880)', p: { co: 1.18, sa: 1.35, br: 1.03 } },
     { id: 'dorado',  nombre: 'Dorado',   ico: '✨', fondo: 'linear-gradient(135deg,#b48226,#f0d880)', p: { ca: .7, sa: 1.2, br: 1.05, se: .08 } },
     { id: 'brillo',  nombre: 'Luz',      ico: '☀️', fondo: 'linear-gradient(135deg,#fff3b0,#ffd166)', p: { br: 1.16, co: 1.05, sa: 1.08 } },
-    { id: 'rosa',    nombre: 'Rosa',     ico: '💗', fondo: 'linear-gradient(135deg,#ff8fb1,#ffc4d6)', p: { ro: .8, br: 1.07, be: .4, sa: 1.05 } },
+    { id: 'rosa',    nombre: 'Rosa',     ico: '💗', fondo: 'linear-gradient(135deg,#ff8fb1,#ffc4d6)', p: { ro: .8, br: 1.07, be: .5, lu: .3, sa: 1.05 } },
     { id: 'frio',    nombre: 'Frío',     ico: '❄️', fondo: 'linear-gradient(135deg,#8ec5ff,#cfe8ff)', p: { ca: -.6, sa: 1.05, br: 1.03 } },
     { id: 'vintage', nombre: 'Vintage',  ico: '📷', fondo: 'linear-gradient(135deg,#a47148,#e6c79c)', p: { se: .55, co: 1.08, br: .97 } },
     { id: 'byn',     nombre: 'B/N',      ico: '🖤', fondo: 'linear-gradient(135deg,#111,#ddd)', p: { sa: 0, co: 1.15 } },
@@ -489,14 +492,33 @@
     const prog = gl.createProgram();
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}'));
     gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 px;
-      uniform float br,co,sa,ca,se,be,ro;
+      uniform float br,co,sa,ca,se,be,ro,lu,gw;
       void main(){
         vec3 c=texture2D(t,uv).rgb;
-        if(be>0.){                       // piel suave: desenfoque que respeta los bordes
-          vec3 s=vec3(0.);
-          for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)s+=texture2D(t,uv+vec2(float(i),float(j))*px*2.).rgb;
-          s/=25.;
-          c=mix(c,s,be*(1.-smoothstep(.06,.22,length(s-c))));
+        if(be>0.||gw>0.){
+          // Piel suave (filtro bilateral): promedia los vecinos de color parecido,
+          // así borra arrugas, poros y manchas pero respeta ojos, labios y bordes.
+          vec2 asp=vec2(px.x/px.y,1.);
+          vec3 s=c, g=c; float ws=1.;
+          for(int i=0;i<12;i++){
+            float a=float(i)*.5236;
+            vec2 o=vec2(cos(a),sin(a))*asp;
+            vec3 m1=texture2D(t,uv+o*.006).rgb;
+            vec3 m2=texture2D(t,uv+vec2(o.x*.866-o.y*.5,o.x*.5+o.y*.866)*.014).rgb;
+            vec3 d1=m1-c, d2=m2-c;
+            float w1=exp(-dot(d1,d1)*40.), w2=exp(-dot(d2,d2)*40.);
+            s+=m1*w1+m2*w2; ws+=w1+w2; g+=m1+m2;
+          }
+          s/=ws; g/=25.;
+          // solo en la piel (tono de piel en YCbCr): las joyas y la ropa quedan nítidas
+          float Y=dot(c,vec3(.299,.587,.114));
+          float cb=(c.b-Y)*.564+.5, cr=(c.r-Y)*.713+.5;
+          float piel=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.12,.25,Y);
+          c=mix(c,s,clamp(be*mix(.15,1.,piel),0.,1.));
+          // aclara sombras de la cara (ojeras, líneas de expresión)
+          c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y)*.22;
+          // brillo suave tipo glow
+          c=mix(c,1.-(1.-c)*(1.-g*.55),gw);
         }
         c=(c-.5)*co+.5; c*=br;
         float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,sa);
@@ -516,7 +538,7 @@
     gl.bindTexture(gl.TEXTURE_2D, tex);
     [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
     [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
-    const u = {}; ['px', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
+    const u = {}; ['px', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
 
     // video oculto con la cámara cruda (iPhone necesita que esté en la página)
     const v = document.createElement('video');
@@ -534,7 +556,7 @@
         if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
         gl.uniform2f(u.px, 1 / w, 1 / h);
-        const d = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, ...params };
+        const d = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, lu: 0, gw: 0, ...params };
         Object.keys(d).forEach(k2 => gl.uniform1f(u[k2], d[k2]));
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
