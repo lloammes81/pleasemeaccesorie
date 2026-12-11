@@ -1783,6 +1783,47 @@ textarea { resize: vertical; min-height: 80px; }
   margin-bottom: 32px;
 }
 
+/* ─── CATEGORÍAS ─── */
+.cat-gestionar { border-style: dashed !important; }
+.catadm-cab { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 18px; }
+.catadm-cab p { flex: 1; min-width: 240px; font-size: 12.5px; color: var(--text-muted); line-height: 1.7; }
+.catadm-fila { display: flex; align-items: center; gap: 14px; padding: 12px 14px; margin-bottom: 8px; background: var(--surface); border: 1px solid var(--border); }
+.catadm-fila.oculta { opacity: .5; }
+.catadm-esfera { width: 58px; height: 58px; border-radius: 50%; flex-shrink: 0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #3a2e18, #0e0b06 70%); border: 1px solid rgba(201,151,58,.5); box-shadow: 0 0 14px rgba(201,151,58,.18); }
+.catadm-esfera svg { width: 78%; height: 78%; }
+.catadm-esfera.grande { width: 92px; height: 92px; }
+.catadm-info { flex: 1; min-width: 0; }
+.catadm-info b { display: block; font-size: 14px; color: var(--text); font-weight: 600; }
+.catadm-info small { font-size: 11.5px; color: var(--text-muted); }
+.catadm-tag { display: inline-block; margin-left: 6px; padding: 1px 7px; font-size: 9.5px; letter-spacing: .5px; border-radius: 999px; background: rgba(201,151,58,.18); color: var(--gold); vertical-align: middle; }
+.catadm-tag.gris { background: rgba(150,150,150,.18); color: var(--text-muted); }
+.catadm-acc { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.catadm-acc button { min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid var(--border); background: transparent; color: var(--text); cursor: pointer; font-size: 13px; }
+.catadm-acc button:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.catadm-acc button:disabled { opacity: .3; cursor: default; }
+.catadm-acc button.borrar:hover { border-color: #c0392b; color: #ff8a80; }
+.catadm-overlay { position: fixed; inset: 0; z-index: 900; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,.6); }
+.catadm-overlay.open { display: flex; }
+.catadm-caja { width: min(520px, 100%); max-height: 92vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border-strong); padding: 24px; display: flex; flex-direction: column; gap: 8px; }
+.catadm-titulo { font-family: 'Cormorant Garamond', serif; font-size: 24px; color: var(--text); margin-bottom: 6px; }
+.catadm-prev { display: flex; align-items: center; gap: 16px; padding: 12px; margin-bottom: 6px; background: var(--bg2); }
+.catadm-prev b { display: block; font-size: 16px; color: var(--text); }
+.catadm-prev small { font-size: 11px; color: var(--text-muted); }
+.catadm-lbl { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); margin-top: 6px; }
+.catadm-lbl span { text-transform: none; letter-spacing: 0; opacity: .8; }
+.catadm-inp { padding: 10px 12px; border: 1px solid var(--border); background: var(--bg2); color: var(--text); font-size: 14px; outline: none; font-family: 'Montserrat', sans-serif; }
+.catadm-inp:focus { border-color: var(--gold); }
+.catadm-iconos { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
+.catadm-icono { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; border: 1px solid transparent; background: none; color: var(--text-muted); font-size: 10px; cursor: pointer; }
+.catadm-icono .catadm-esfera { width: 46px; height: 46px; }
+.catadm-icono.on { border-color: var(--gold); color: var(--gold); background: rgba(201,151,58,.08); }
+.catadm-foto { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 4px; font-size: 11.5px; color: var(--text-muted); }
+.catadm-foto label.btn { cursor: pointer; }
+.catadm-caja [hidden] { display: none !important; }
+.catadm-botones { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+@media (max-width: 768px) { .catadm-fila { flex-wrap: wrap; } .catadm-acc { width: 100%; justify-content: flex-start; } }
+
 /* ─── EN VIVO ─── */
 .ev-nav-punto { width: 8px; height: 8px; border-radius: 50%; background: #ff3b5c; margin-left: auto; box-shadow: 0 0 0 0 rgba(255,59,92,.6); animation: evPulso 1.6s infinite; }
 .ev-nav-punto[hidden] { display: none; }
@@ -2071,6 +2112,7 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
 </style>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+<script src="esferas.js?v=20261211-3"></script>
 </head>
 <body>
 
@@ -2144,6 +2186,10 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
       <button class="nav-item active" onclick="goTo('productos')" id="nav-productos">
         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M20 7H4a2 2 0 00-2 2v10a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/></svg>
         Productos
+      </button>
+      <button class="nav-item" onclick="goTo('categorias')" id="nav-categorias">
+        <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="7" cy="7" r="4"/><circle cx="17" cy="7" r="4"/><circle cx="7" cy="17" r="4"/><path d="M17 13v8M13 17h8"/></svg>
+        Categorías
       </button>
       <button class="nav-item" onclick="goTo('visitas')" id="nav-visitas">
         <svg fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -2926,6 +2972,15 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
       <div id="clientesLista"><p class="pedidos-empty">Cargando clientes…</p></div>
     </div>
 
+    <!-- PAGE: CATEGORÍAS (esferas del catálogo) -->
+    <div class="page" id="page-categorias">
+      <div class="catadm-cab">
+        <p>Estas son las esferas que ven tus clientas en el catálogo, en este orden. Puedes crear una categoría nueva, cambiarle el nombre o el dibujo, ordenarlas, ocultarlas o borrar las que creaste. Los cambios salen en el catálogo al instante.</p>
+        <button class="btn btn-primary" type="button" onclick="abrirFormCategoria(null)">＋ Nueva categoría</button>
+      </div>
+      <div id="catadmLista"><p class="pedidos-empty">Cargando…</p></div>
+    </div>
+
     <!-- PAGE: EN VIVO (la transmisión se hace en envivo.html) -->
     <div class="page" id="page-envivo">
       <div class="ev-hero" id="evHero">
@@ -3208,6 +3263,34 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
 </div>
 
 <!-- CONFIRM DIALOG -->
+<div class="catadm-overlay" id="catadmForm" onclick="if(event.target===this)cerrarFormCategoria()">
+  <div class="catadm-caja">
+    <div class="catadm-titulo" id="catadmTitulo">Nueva categoría</div>
+    <div class="catadm-prev">
+      <div class="catadm-esfera grande" id="catadmPrevEsfera"></div>
+      <div><b id="catadmPrevNombre">Nombre</b><small id="catadmPrevPiezas">0 piezas</small></div>
+    </div>
+    <label class="catadm-lbl">Nombre (español) *</label>
+    <input class="catadm-inp" id="catadmNombre" maxlength="30" placeholder="Ej. Correas" oninput="previaCategoria()">
+    <label class="catadm-lbl">Nombre en inglés <span>(opcional)</span></label>
+    <input class="catadm-inp" id="catadmNombreEn" maxlength="30" placeholder="Ej. Straps">
+    <label class="catadm-lbl">Imagen de la esfera</label>
+    <div class="catadm-iconos" id="catadmIconos"></div>
+    <div class="catadm-foto">
+      <label class="btn btn-outline" for="catadmFile">📷 Usar una foto</label>
+      <input type="file" id="catadmFile" accept="image/*" hidden onchange="fotoCategoria(this)">
+      <button type="button" class="btn btn-outline" id="catadmQuitarFoto" onclick="quitarFotoCategoria()" hidden>Quitar foto</button>
+      <span id="catadmFotoEstado"></span>
+    </div>
+    <div class="catadm-botones">
+      <button type="button" class="btn btn-outline" id="catadmRestaurar" onclick="restaurarCategoria()" hidden>Restaurar original</button>
+      <span style="flex:1"></span>
+      <button type="button" class="btn btn-outline" onclick="cerrarFormCategoria()">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="catadmGuardar" onclick="guardarFormCategoria()">Guardar</button>
+    </div>
+  </div>
+</div>
+
 <div class="confirm-overlay" id="confirmOverlay">
   <div class="confirm-box">
     <div class="confirm-icon">🗑️</div>
@@ -3943,7 +4026,7 @@ function goTo(page) {
   document.getElementById('page-' + page).classList.add('active');
   document.getElementById('nav-' + page).classList.add('active');
 
-  const titles = { productos: 'Productos', contacto: 'Información de contacto', banner: 'Banner de anuncio', visitas: 'Visitas al catálogo', info: 'Información del catálogo', config: 'Configuración · API Keys', pedidos: 'Pedidos de clientes', clientes: 'Clientes', envivo: 'Transmisión en vivo', ofertas: 'Ofertas de temporada', facturas: 'Facturación' };
+  const titles = { productos: 'Productos', contacto: 'Información de contacto', banner: 'Banner de anuncio', visitas: 'Visitas al catálogo', info: 'Información del catálogo', config: 'Configuración · API Keys', pedidos: 'Pedidos de clientes', clientes: 'Clientes', categorias: 'Categorías del catálogo', envivo: 'Transmisión en vivo', ofertas: 'Ofertas de temporada', facturas: 'Facturación' };
   document.getElementById('topbarTitle').textContent = titles[page] || '';
 
   const topAction = document.getElementById('topbarAction');
@@ -3954,6 +4037,7 @@ function goTo(page) {
   if (page === 'pedidos') loadPedidos();
   if (page === 'clientes') loadClientesCat();
   if (page === 'envivo') loadEnVivo();
+  if (page === 'categorias') pintarCategoriasAdmin();
   if (page === 'ofertas') loadOfertas();
   if (page === 'facturas') {
     const frame = document.getElementById('facturasFrame');
@@ -3965,6 +4049,202 @@ function goTo(page) {
   } else {
     topAction.style.display = 'none';
   }
+}
+
+// ─── CATEGORÍAS DEL CATÁLOGO ─────────────────────────────────────────
+// config/catalogo_categorias → { orden, ocultas, nombres: {clave:{es,en}}, iconos: {clave:{icono,imagen}},
+//   extras: {clave:{label,labelEn,icono,imagen}} }. El catálogo (index.html) lo lee en vivo.
+const CATEGORIAS_BASE_ADMIN = [
+  { key: 'aretes', label: 'Aretes' }, { key: 'anillos', label: 'Anillos' }, { key: 'dijes', label: 'Dijes' },
+  { key: 'collares', label: 'Cadenas' }, { key: 'pulseras', label: 'Brazaletes' }, { key: 'tobilleras', label: 'Tobilleras' },
+  { key: 'sets', label: 'Sets' }, { key: 'temporada', label: 'Ofertas de temporada' }, { key: 'lentes', label: 'Lentes' },
+];
+let _catCfg = {}, _catForm = null;
+const _catEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function categoriasAdmin(incluirOcultas = true) { return categoriasConConfig(CATEGORIAS_BASE_ADMIN, _catCfg, incluirOcultas); }
+function _catPiezas(key) { return products.filter(p => p.category === key).length; }
+
+function escucharCategorias() {
+  _db.collection('config').doc(DOC_CATEGORIAS).onSnapshot(d => {
+    _catCfg = d.exists ? (d.data() || {}) : {};
+    aplicarCategoriasAdmin();
+  }, e => console.warn('[Categorías]', e));
+}
+
+function aplicarCategoriasAdmin() {
+  const lista = categoriasAdmin(true);
+  lista.forEach(c => { if (c.key !== 'temporada') CAT_LABELS[c.key] = c.label; });
+  const opt = c => '<option value="' + _catEsc(c.key) + '">' + (c.key === 'temporada' ? '⭐ Temporada' : _catEsc(c.label)) + (c.oculta ? ' (oculta)' : '') + '</option>';
+  const f = document.getElementById('f_category');
+  if (f) { const v = f.value; f.innerHTML = '<option value="">Seleccionar...</option>' + lista.map(opt).join(''); f.value = v; }
+  const o = document.getElementById('ofertaCatFilter');
+  if (o) { const v = o.value; o.innerHTML = '<option value="">Todas las categorías</option>' + lista.filter(c => c.key !== 'temporada').map(opt).join(''); o.value = v; }
+  if (products.length) renderTable();
+  const pag = document.getElementById('page-categorias');
+  if (pag && pag.classList.contains('active')) pintarCategoriasAdmin();
+}
+
+function pintarCategoriasAdmin() {
+  const box = document.getElementById('catadmLista');
+  const lista = categoriasAdmin(true);
+  box.innerHTML = lista.map((c, i) => {
+    const n = c.key === 'temporada' ? '—' : _catPiezas(c.key);
+    const tags = (c.extra ? '<span class="catadm-tag">Nueva</span>' : '') + (c.oculta ? '<span class="catadm-tag gris">Oculta</span>' : '');
+    const nota = c.key === 'temporada' ? 'Se llena desde Ofertas' : n + (n === 1 ? ' pieza' : ' piezas');
+    return '<div class="catadm-fila' + (c.oculta ? ' oculta' : '') + '">'
+      + '<div class="catadm-esfera">' + ilustracionEsfera(c) + '</div>'
+      + '<div class="catadm-info"><b>' + _catEsc(c.label) + tags + '</b><small>' + nota + '</small></div>'
+      + '<div class="catadm-acc">'
+      + '<button type="button" title="Subir" ' + (i === 0 ? 'disabled' : '') + ' onclick="moverCategoria(\'' + c.key + '\',-1)">↑</button>'
+      + '<button type="button" title="Bajar" ' + (i === lista.length - 1 ? 'disabled' : '') + ' onclick="moverCategoria(\'' + c.key + '\',1)">↓</button>'
+      + '<button type="button" onclick="ocultarCategoria(\'' + c.key + '\')">' + (c.oculta ? '👁 Mostrar' : '🚫 Ocultar') + '</button>'
+      + '<button type="button" onclick="abrirFormCategoria(\'' + c.key + '\')">✏️ Editar</button>'
+      + (c.extra ? '<button type="button" class="borrar" onclick="borrarCategoria(\'' + c.key + '\')">🗑 Borrar</button>' : '')
+      + '</div></div>';
+  }).join('');
+}
+
+async function guardarCatCfg(cfg, msg) {
+  cfg = Object.assign({}, cfg, { actualizado: Date.now() });
+  try {
+    await _db.collection('config').doc(DOC_CATEGORIAS).set(cfg);
+    _catCfg = cfg;
+    aplicarCategoriasAdmin();
+    pintarCategoriasAdmin();
+    if (msg) showToast(msg);
+    return true;
+  } catch (e) { showToast('No se pudo guardar: ' + e.message); return false; }
+}
+const _catCopia = () => JSON.parse(JSON.stringify(_catCfg || {}));
+
+function moverCategoria(key, dir) {
+  const orden = categoriasAdmin(true).map(c => c.key);
+  const i = orden.indexOf(key), j = i + dir;
+  if (i < 0 || j < 0 || j >= orden.length) return;
+  [orden[i], orden[j]] = [orden[j], orden[i]];
+  const cfg = _catCopia(); cfg.orden = orden;
+  guardarCatCfg(cfg);
+}
+
+function ocultarCategoria(key) {
+  const cfg = _catCopia();
+  const s = new Set(cfg.ocultas || []);
+  const ocultar = !s.has(key);
+  if (ocultar) s.add(key); else s.delete(key);
+  cfg.ocultas = [...s];
+  const c = categoriasAdmin(true).find(x => x.key === key);
+  guardarCatCfg(cfg, (c ? c.label : key) + (ocultar ? ' ya no se ve en el catálogo' : ' se ve otra vez en el catálogo'));
+}
+
+async function borrarCategoria(key) {
+  const c = categoriasAdmin(true).find(x => x.key === key);
+  if (!c || !c.extra) return;
+  const n = _catPiezas(key);
+  const aviso = n
+    ? '¿Borrar la categoría «' + c.label + '»?\n\nTiene ' + n + (n === 1 ? ' pieza' : ' piezas') + '. Las piezas NO se borran, pero dejarán de verse en el catálogo hasta que les cambies la categoría.'
+    : '¿Borrar la categoría «' + c.label + '»?';
+  if (!confirm(aviso)) return;
+  const cfg = _catCopia();
+  if (cfg.extras) delete cfg.extras[key];
+  cfg.orden = (cfg.orden || []).filter(k => k !== key);
+  cfg.ocultas = (cfg.ocultas || []).filter(k => k !== key);
+  guardarCatCfg(cfg, 'Categoría «' + c.label + '» borrada');
+}
+
+// ── Formulario nueva / editar ──
+function abrirFormCategoria(key) {
+  const c = key ? categoriasAdmin(true).find(x => x.key === key) : null;
+  _catForm = { key: key, extra: !c || !!c.extra, icono: c ? (c.icono || (c.extra ? 'diamante' : c.key)) : 'diamante', imagen: c ? (c.imagen || '') : '', original: c };
+  document.getElementById('catadmTitulo').textContent = c ? 'Editar «' + c.label + '»' : 'Nueva categoría';
+  document.getElementById('catadmNombre').value = c ? c.label : '';
+  document.getElementById('catadmNombreEn').value = c ? (c.labelEn || '') : '';
+  document.getElementById('catadmRestaurar').hidden = !(c && !c.extra && (c.renombrada || (_catCfg.iconos && _catCfg.iconos[key])));
+  document.getElementById('catadmFotoEstado').textContent = '';
+  const iconos = ICONOS_ESFERA.slice();
+  if (c && !c.extra && !iconos.some(x => x.id === c.key)) iconos.unshift({ id: c.key, nombre: 'Original' });
+  document.getElementById('catadmIconos').innerHTML = iconos.map(x =>
+    '<button type="button" class="catadm-icono" data-icono="' + x.id + '" onclick="elegirIconoCategoria(\'' + x.id + '\')"><span class="catadm-esfera">' + getCategoryIllustration(x.id) + '</span>' + x.nombre + '</button>').join('');
+  previaCategoria();
+  document.getElementById('catadmForm').classList.add('open');
+  setTimeout(() => document.getElementById('catadmNombre').focus(), 50);
+}
+function cerrarFormCategoria() { document.getElementById('catadmForm').classList.remove('open'); _catForm = null; }
+function elegirIconoCategoria(id) { _catForm.icono = id; _catForm.imagen = ''; previaCategoria(); }
+function previaCategoria() {
+  if (!_catForm) return;
+  const nombre = document.getElementById('catadmNombre').value.trim() || 'Nombre';
+  document.getElementById('catadmPrevNombre').textContent = nombre;
+  const n = _catForm.key ? _catPiezas(_catForm.key) : 0;
+  document.getElementById('catadmPrevPiezas').textContent = n + (n === 1 ? ' pieza' : ' piezas');
+  document.getElementById('catadmPrevEsfera').innerHTML = ilustracionEsfera({ key: _catForm.key || 'nueva', icono: _catForm.icono, imagen: _catForm.imagen });
+  document.querySelectorAll('#catadmIconos .catadm-icono').forEach(b => b.classList.toggle('on', !_catForm.imagen && b.dataset.icono === _catForm.icono));
+  document.getElementById('catadmQuitarFoto').hidden = !_catForm.imagen;
+}
+function quitarFotoCategoria() { _catForm.imagen = ''; previaCategoria(); }
+
+// Foto propia para la esfera: se recorta en círculo (cuadrado 400×400) y se sube a Cloudinary
+async function fotoCategoria(input) {
+  const file = input.files && input.files[0];
+  input.value = '';
+  if (!file || !_catForm) return;
+  const estado = document.getElementById('catadmFotoEstado');
+  estado.textContent = 'Preparando foto…';
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(file); });
+    const lado = Math.min(img.naturalWidth, img.naturalHeight), T = 400;
+    const cv = document.createElement('canvas'); cv.width = T; cv.height = T;
+    cv.getContext('2d').drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, T, T);
+    const datos = cv.toDataURL('image/jpeg', 0.85);
+    _catForm.imagen = datos; previaCategoria();
+    estado.textContent = 'Subiendo…';
+    try { _catForm.imagen = await uploadPhotoToCloudinary(datos); estado.textContent = '✓ Foto lista'; }
+    catch (e) { estado.textContent = datos.length < 120000 ? '✓ Foto lista' : 'La foto es muy pesada; configura Cloudinary o usa otra'; if (datos.length >= 120000) _catForm.imagen = ''; }
+    previaCategoria();
+  } catch (e) { estado.textContent = 'No se pudo leer la foto'; }
+}
+
+function _claveCategoria(nombre) {
+  let base = nombre.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'categoria';
+  const usadas = new Set(categoriasAdmin(true).map(c => c.key).concat(Object.keys(CAT_LABELS)));
+  let k = base, n = 2;
+  while (usadas.has(k)) k = base + '_' + (n++);
+  return k;
+}
+
+async function guardarFormCategoria() {
+  if (!_catForm) return;
+  const nombre = document.getElementById('catadmNombre').value.trim();
+  const nombreEn = document.getElementById('catadmNombreEn').value.trim();
+  if (!nombre) { document.getElementById('catadmNombre').focus(); showToast('Escribe el nombre de la categoría'); return; }
+  const otra = categoriasAdmin(true).find(c => c.label.toLowerCase() === nombre.toLowerCase() && c.key !== _catForm.key);
+  if (otra) { showToast('Ya existe una categoría «' + otra.label + '»'); return; }
+  if (_catForm.imagen && _catForm.imagen.startsWith('data:') && _catForm.imagen.length >= 120000) { showToast('Espera a que termine de subir la foto'); return; }
+  const cfg = _catCopia();
+  let msg;
+  if (_catForm.extra) {
+    const key = _catForm.key || _claveCategoria(nombre);
+    cfg.extras = cfg.extras || {};
+    cfg.extras[key] = { label: nombre, labelEn: nombreEn, icono: _catForm.icono || 'diamante', imagen: _catForm.imagen || '' };
+    if (!_catForm.key) {   // nueva: va al final, antes de nada más
+      cfg.orden = categoriasAdmin(true).map(c => c.key).concat(key);
+      msg = '✓ Categoría «' + nombre + '» creada';
+    } else msg = '✓ Categoría guardada';
+  } else {
+    const key = _catForm.key, orig = CATEGORIAS_BASE_ADMIN.find(c => c.key === key);
+    cfg.nombres = cfg.nombres || {}; cfg.iconos = cfg.iconos || {};
+    if (orig && nombre === orig.label && !nombreEn) delete cfg.nombres[key]; else cfg.nombres[key] = { es: nombre, en: nombreEn };
+    if (_catForm.imagen || _catForm.icono !== key) cfg.iconos[key] = { icono: _catForm.icono, imagen: _catForm.imagen || '' }; else delete cfg.iconos[key];
+    msg = '✓ Categoría guardada';
+  }
+  if (await guardarCatCfg(cfg, msg)) cerrarFormCategoria();
+}
+
+function restaurarCategoria() {
+  if (!_catForm || _catForm.extra) return;
+  const cfg = _catCopia();
+  if (cfg.nombres) delete cfg.nombres[_catForm.key];
+  if (cfg.iconos) delete cfg.iconos[_catForm.key];
+  guardarCatCfg(cfg, 'Categoría restaurada').then(ok => { if (ok) cerrarFormCategoria(); });
 }
 
 // ─── EN VIVO ─────────────────────────────────────────────────────────
@@ -4871,16 +5151,7 @@ function renderTable() {
   // Stats
   const cats = {};
   products.forEach(p => { cats[p.category] = (cats[p.category] || 0) + 1; });
-  const ALL_CATS = [
-    { key: 'aretes',     label: 'Aretes'      },
-    { key: 'anillos',    label: 'Anillos'     },
-    { key: 'dijes',      label: 'Dijes'       },
-    { key: 'collares',   label: 'Cadenas'     },
-    { key: 'pulseras',   label: 'Brazaletes'  },
-    { key: 'tobilleras', label: 'Tobilleras'  },
-    { key: 'sets',       label: 'Sets'        },
-    { key: 'lentes',     label: 'Lentes'      },
-  ];
+  const ALL_CATS = categoriasAdmin(false).filter(c => c.key !== 'temporada');
   const catCards = ALL_CATS.map(c => {
     const n = cats[c.key] || 0;
     const isActive = filtroCategoria === c.key;
@@ -4916,6 +5187,10 @@ function renderTable() {
     </div>
     ${catCards}
     ${temporadaCard}
+    <div class="stat-card filterable cat-gestionar" onclick="goTo('categorias')" title="Agregar, quitar u ordenar categorías">
+      <div class="stat-val" style="font-size:22px">＋</div>
+      <div class="stat-sub">Categorías</div>
+    </div>
   `;
 
   // Con una categoría elegida en las esferas: botón para agregar directamente en ella
@@ -6282,6 +6557,7 @@ async function autoConnectCloudinary() {
 }
 
 async function init() {
+  escucharCategorias();
   await Promise.all([loadProducts(), _loadConfigs(), loadConfig()]);
   setTimeout(checkSupabaseConnection, 1500);
   fillContactForm();
@@ -6452,6 +6728,7 @@ function mobGoTo(page) {
     info:      'Información',
     clientes:  'Clientes',
     envivo:    'En vivo',
+    categorias: 'Categorías',
     facturas:  'Facturas'
   };
   const titleEl = document.getElementById('mobPageTitle');
