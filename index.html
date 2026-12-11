@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<script>(function(){var V='20261210-2';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
+<script>(function(){var V='20261211-1';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
 <script>(function(){
 /* Autocomprobación de versión. El rompe-caché de arriba compara el parámetro ?v=
    contra la V del HTML que ya se está ejecutando: si el navegador sirvió una copia
@@ -9385,6 +9385,15 @@ setLang(_lang);
   #pmLive .lv-compartir-caja button span { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff; flex-shrink: 0; }
   #pmLive .lv-compartir-caja em { font-style: normal; }
   #pmLive .lv-compartir-caja .lv-compartir-x { justify-content: center; margin-top: 6px; border: 1px solid rgba(255,255,255,.15); font-weight: 500; opacity: .8; }
+  #pmVivoAdmin { position: fixed; left: 16px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 9150; display: none; align-items: center; gap: 9px;
+    padding: 12px 18px 12px 14px; border: 1px solid rgba(255,255,255,.18); border-radius: 999px; background: #ff3b5c; color: #fff; cursor: pointer;
+    font-family: 'Montserrat', sans-serif; font-size: 13px; font-weight: 700; letter-spacing: .3px; box-shadow: 0 8px 24px rgba(255,59,92,.38); transition: transform .15s; }
+  #pmVivoAdmin.on { display: inline-flex; }
+  #pmVivoAdmin:hover { transform: translateY(-2px); }
+  #pmVivoAdmin i { width: 10px; height: 10px; border-radius: 50%; background: #fff; }
+  #pmVivoAdmin.vivo i { animation: pmVivoPulso 1.2s infinite; }
+  @keyframes pmVivoPulso { 50% { opacity: .25; } }
+  body.pm-en-vivo #pmVivoAdmin { display: none !important; }
   #pmAvisoCard { position: fixed; left: 12px; right: 90px; bottom: calc(20px + env(safe-area-inset-bottom)); z-index: 9200; display: none; gap: 10px; align-items: flex-start;
     max-width: 380px; padding: 12px 12px 12px 10px; border-radius: 14px; background: linear-gradient(135deg, #1c1508, #0f0c04); border: 1px solid rgba(255,59,92,.55);
     box-shadow: 0 10px 30px rgba(0,0,0,.6); color: #f0e6d0; font-family: 'Montserrat', sans-serif; animation: pmAvisoEntra .4s ease; }
@@ -9492,6 +9501,13 @@ setLang(_lang);
       if (b && b.dataset.via) compartirPor(b.dataset.via);
     };
 
+    const adm = document.createElement('button');
+    adm.type = 'button'; adm.id = 'pmVivoAdmin';
+    adm.title = L('Solo lo ves tú (administradora)', 'Only you see this (admin)');
+    adm.innerHTML = '<i></i><span></span>';
+    adm.onclick = abrirTransmision;
+    document.body.appendChild(adm);
+
     const card = document.createElement('div');
     card.id = 'pmAvisoCard';
     card.innerHTML = '<div class="pm-aviso-ico">🔴</div><div class="pm-aviso-txt"><b></b><span></span><div class="pm-aviso-btns"><button type="button" id="pmAvisoSi"></button><button type="button" id="pmAvisoNo"></button></div></div>';
@@ -9548,6 +9564,7 @@ setLang(_lang);
   function pintarEstado(antes) {
     const vivo = enVivo();
     $('pmLiveBtn').classList.toggle('on', vivo);
+    pintarBotonAdmin();
     textos();
     if (abrirAlLlegar && estado !== undefined) {
       abrirAlLlegar = false;
@@ -10013,7 +10030,7 @@ setLang(_lang);
 
   // Invitación discreta en el catálogo (una vez; si dice «Ahora no», vuelve en 14 días)
   function invitarAvisos() {
-    if (!PUSH_OK || Notification.permission !== 'default' || abierto || enVivo()) return;
+    if (!PUSH_OK || Notification.permission !== 'default' || abierto || enVivo() || esEquipoAdmin()) return;
     try { if (Date.now() - Number(localStorage.getItem(INVITACION_KEY) || 0) < 14 * 864e5) return; } catch (e) {}
     const c = $('pmAvisoCard');
     c.querySelector('b').textContent = L('¿Te avisamos cuando estemos en vivo?', 'Want a heads-up when we go live?');
@@ -10023,6 +10040,27 @@ setLang(_lang);
     c.classList.add('on');
   }
   function ocultarInvitacion() { const c = $('pmAvisoCard'); if (c) c.classList.remove('on'); }
+
+  // ── Botón «Hacer en vivo» (solo en el navegador donde la administradora inició sesión) ──
+  function esEquipoAdmin() {
+    try { return Date.now() - Number(localStorage.getItem('pm_admin_equipo') || 0) < 30 * 864e5; } catch (e) { return false; }
+  }
+  function pintarBotonAdmin() {
+    const b = $('pmVivoAdmin');
+    if (!b) return;
+    const si = esEquipoAdmin();
+    b.classList.toggle('on', si);
+    if (!si) return;
+    b.querySelector('span').textContent = enVivo() ? L('Volver a tu en vivo', 'Back to your live') : L('Hacer en vivo', 'Go live');
+    b.classList.toggle('vivo', enVivo());
+    if (si) ocultarInvitacion();
+  }
+  function abrirTransmision() {
+    const url = 'envivo.html?desde_catalogo' + (NS === 'envivo' ? '' : '&envivo_prueba');
+    const w = window.open(url, 'pm_envivo');
+    if (!w) location.href = url;
+  }
+  window.addEventListener('storage', e => { if (e.key === 'pm_admin_equipo') pintarBotonAdmin(); });
 
   function iniciarAvisos() {
     if (!PUSH_OK) return;
