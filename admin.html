@@ -3342,6 +3342,7 @@ async function doLogin() {
     document.getElementById('loginPass').style.borderColor = '';
     document.getElementById('loginScreen').classList.add('hidden');
     sessionStorage.setItem('pm_auth', '1');
+    marcarEquipoAdmin();
     init();
   } else {
     pinResetValue();
@@ -3393,6 +3394,7 @@ document.addEventListener('keydown', e => {
 
 function doLogout() {
   sessionStorage.removeItem('pm_auth');
+  try { localStorage.removeItem('pm_admin_equipo'); } catch (e) {}
   location.reload();
 }
 
@@ -3969,6 +3971,10 @@ function goTo(page) {
 // La transmisión se hace en envivo.html (misma pestaña: no vuelve a pedir la contraseña).
 // Aquí: estado del en vivo, avisos activados, enlace para compartir e historial.
 let _evEstado = null, _evEscuchando = false;
+// Este navegador es de la administradora: el catálogo le muestra el botón «Hacer en vivo»
+// (vale 30 días o hasta «Cerrar sesión»).
+function marcarEquipoAdmin() { try { localStorage.setItem('pm_admin_equipo', String(Date.now())); } catch (e) {} }
+if (sessionStorage.getItem('pm_auth') === '1') marcarEquipoAdmin();
 const _EV_LATIDO_MAX = 2 * 60 * 1000;
 const _evEsc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function _evEnlace() { return location.href.replace(/admin\.html.*$/, '').replace(/[?#].*$/, '') + '?envivo=1'; }

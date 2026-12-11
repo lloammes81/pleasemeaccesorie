@@ -352,7 +352,8 @@
   // En la computadora de desarrollo (localhost) el modo prueba entra sin contraseña
   const PRUEBA_LOCAL = PRUEBA && ['localhost', '127.0.0.1'].includes(location.hostname);
   // Quien ya entró al panel de administración (misma pestaña) no vuelve a escribir la contraseña
-  const DESDE_ADMIN = sessionStorage.getItem('pm_auth') === '1';
+  const EQUIPO_ADMIN = (() => { try { return Date.now() - Number(localStorage.getItem('pm_admin_equipo') || 0) < 30 * 864e5; } catch (e) { return false; } })();
+  const DESDE_ADMIN = sessionStorage.getItem('pm_auth') === '1' || EQUIPO_ADMIN;
   if (sessionStorage.getItem('pm_envivo_auth') === '1' || DESDE_ADMIN || PRUEBA_LOCAL) entrar();
 
   async function entrar() {
@@ -475,7 +476,12 @@
       await terminar();
     } else {
       if (flujo) flujo.getTracks().forEach(t => t.stop());
-      if (DESDE_ADMIN) { location.href = 'admin.html'; return; }
+      if (new URLSearchParams(location.search).has('desde_catalogo')) {   // abierta desde el botón del catálogo
+        if (window.opener && !window.opener.closed) { window.close(); return; }
+        location.href = './' + (PRUEBA ? '?envivo_prueba' : ''); return;
+      }
+      if (sessionStorage.getItem('pm_auth') === '1') { location.href = 'admin.html'; return; }
+      if (DESDE_ADMIN) { location.href = './'; return; }
       sessionStorage.removeItem('pm_envivo_auth');
       location.href = './';
     }
