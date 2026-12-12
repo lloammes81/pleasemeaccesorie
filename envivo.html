@@ -6,10 +6,10 @@
 <meta name="theme-color" content="#000000">
 <meta name="robots" content="noindex, nofollow">
 <!-- Súbelo en cada cambio: el teléfono que tenga la página guardada (caché de hasta 10 min) se recarga solo -->
-<meta name="pm-version" content="20261212-1">
+<meta name="pm-version" content="20261212-2">
 <script>
 (function () {
-  var V = '20261212-1';
+  var V = '20261212-2';
   if (!/^https?:$/.test(location.protocol) || !window.fetch) return;
   fetch(location.pathname + '?nc=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (t) {
     var m = t.match(/name="pm-version" content="([^"]+)"/);
@@ -74,6 +74,39 @@
   #previa { position: absolute; left: 16px; right: 16px; bottom: calc(24px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; }
   #previa input { border: 1px solid rgba(255,255,255,.25); border-radius: 12px; background: rgba(0,0,0,.5); color: #fff; padding: 13px 14px; font-size: 16px; outline: none; }
   #previa input::placeholder { color: rgba(255,255,255,.55); }
+  #pedidoAviso { position: absolute; top: calc(58px + env(safe-area-inset-top)); left: 12px; right: 74px; z-index: 7; display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 14px; background: linear-gradient(90deg, #c9973a, #f0d880); color: #1a1206; font-weight: 700; font-size: 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.45); transform: translateY(-160%); opacity: 0; transition: transform .35s, opacity .35s; pointer-events: none; }
+  #pedidoAviso.on { transform: none; opacity: 1; }
+  #pedidoAviso > span { font-size: 24px; }
+  #pedidoAviso div { min-width: 0; }
+  #pedidoAviso small { display: block; font-size: 12.5px; font-weight: 600; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pedidosHoja, #sorteoHoja { position: absolute; left: 0; right: 0; bottom: 0; max-height: 70%; display: flex; flex-direction: column; background: #16110a;
+    border-top: 1px solid rgba(232,197,110,.4); border-radius: 18px 18px 0 0; z-index: 12; transform: translateY(105%); transition: transform .3s; }
+  #pedidosHoja.on, #sorteoHoja.on { transform: none; }
+  #pedLista { overflow-y: auto; padding: 0 14px calc(14px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; }
+  .ped-fila { display: flex; align-items: center; gap: 12px; padding: 9px 4px; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 14px; }
+  .ped-fila div { flex: 1; min-width: 0; }
+  .ped-fila b { display: block; }
+  .ped-fila small { display: block; opacity: .75; font-size: 12.5px; }
+  .ped-fila time { font-size: 11px; opacity: .55; }
+  .sorteo-cuerpo { padding: 0 16px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 12px; font-size: 14px; }
+  .sorteo-cuerpo input { padding: 13px 14px; border-radius: 12px; border: 1px solid rgba(232,197,110,.35); background: rgba(255,255,255,.06); color: #fff; font-family: inherit; font-size: 15px; }
+  .sorteo-cuerpo p { margin: 0; opacity: .85; line-height: 1.4; }
+  #sorteoShow { position: absolute; inset: 0; z-index: 20; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); overflow: hidden; }
+  #sorteoShow.on { display: flex; }
+  .solo-pc { display: none !important; }
+  body.es-pc .solo-pc { display: flex !important; }
+
+  .so-caja { position: relative; z-index: 1; width: min(86%, 340px); padding: 22px 18px; border-radius: 20px; background: linear-gradient(160deg, #1c150a, #0d0a05);
+    border: 1px solid #e8c56e; text-align: center; color: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  .so-tit { font-size: 12px; letter-spacing: 2px; color: #e8c56e; font-weight: 700; }
+  .so-nombre { font-size: 30px; font-weight: 800; margin: 14px 0 6px; min-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .so-premio { font-size: 14px; opacity: .9; min-height: 18px; }
+  .so-caja.gano .so-nombre { color: #ffd76a; animation: soPop .5s; }
+  .so-confeti { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; animation: soCae linear forwards; }
+  @keyframes soPop { 0% { transform: scale(.6); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  @keyframes soCae { to { transform: translateY(110vh) rotate(720deg); } }
   .btn-oro { border: none; border-radius: 12px; padding: 15px; background: linear-gradient(135deg, #b48226, #f0d880); color: #1a1206; font-weight: 700; font-size: 14px; letter-spacing: 1px; }
   .btn-vivo { border: none; border-radius: 12px; padding: 16px; background: #ff3b5c; color: #fff; font-weight: 700; font-size: 15px; letter-spacing: 1px; box-shadow: 0 8px 24px rgba(255,59,92,.4); }
   .nota { font-size: 11.5px; line-height: 1.5; opacity: .75; text-align: center; }
@@ -222,6 +255,7 @@
     <span class="pill oculto" id="reloj">00:00</span>
     <button type="button" class="pill oculto" id="vistas" title="Ver quién está conectada">👁 0</button>
     <span class="pill oculto" id="corazones">❤️ 0</span>
+    <button type="button" class="pill oculto" id="pedidos" title="Ver lo que han pedido">🛒 0</button>
     <button class="salir" type="button" id="btnSalir">Salir</button>
   </div>
 
@@ -230,6 +264,8 @@
     <button type="button" id="btnFiltros">✨<small>Filtros</small></button>
     <button type="button" id="btnMic">🎙️<small>Micrófono</small></button>
     <button type="button" id="btnProductos">💍<small>Mostrar</small></button>
+    <button type="button" id="btnDividir" class="solo-pc">🪟<small>Dividir</small></button>
+    <button type="button" id="btnSorteo">🎁<small>Sorteo</small></button>
     <button type="button" id="btnCompartir">↗<small>Compartir</small></button>
     <button type="button" id="btnAjustes">⚙️<small>Ajustes</small></button>
   </div>
@@ -240,6 +276,8 @@
     <p class="nota">Las clientas que tengan el catálogo abierto verán el botón «¡Estamos en vivo!». Mantén esta pantalla abierta y el teléfono conectado a Wi-Fi mientras transmites.</p>
   </div>
 
+  <div id="pedidoAviso"></div>
+  <div id="sorteoShow"></div>
   <div id="comentarios" class="oculto"></div>
   <div id="destacado">
     <img id="destImg" alt="">
@@ -272,6 +310,21 @@
       <button class="btn-oro" type="button" id="turnGuardar">Probar y guardar</button>
       <button class="turn-quitar oculto" type="button" id="turnQuitar">Quitar servidor TURN</button>
       <p class="nota">El puente solo se usa cuando la conexión directa no pasa, y cada hora de video por clienta gasta unos 400 MB de tu plan de Metered.</p>
+    </div>
+  </div>
+
+  <div id="pedidosHoja">
+    <div class="hoja-cab"><b id="pedTitulo">Pedidos del en vivo</b><button type="button" id="pedCerrar">×</button></div>
+    <div id="pedLista"></div>
+  </div>
+
+  <div id="sorteoHoja">
+    <div class="hoja-cab"><b>🎁 Sorteo en vivo</b><button type="button" id="sorteoCerrar">×</button></div>
+    <div class="sorteo-cuerpo">
+      <p id="sorteoInfo"></p>
+      <input id="premio" maxlength="60" placeholder="Premio (ej. Aretes de regalo)" autocomplete="off">
+      <button class="btn-oro" type="button" id="btnSortear">🎁 Sortear ahora</button>
+      <p class="nota">Todas las clientas conectadas ven la ruleta y quién ganó. La ganadora ve «¡Ganaste!».</p>
     </div>
   </div>
 
@@ -966,7 +1019,7 @@
       if (cap.whiteBalanceMode && cap.whiteBalanceMode.includes('continuous')) av.whiteBalanceMode = 'continuous';
       if (Object.keys(av).length) t.applyConstraints({ advanced: [av] }).catch(() => {});
     } catch (e) {}
-    ponerFlujo(salida());
+    ponerFlujo(salidaFinal());
     prepararZoom();
     if (vieja && vieja !== nueva) vieja.getTracks().forEach(t => t.stop());
   }
@@ -974,7 +1027,7 @@
   function aplicarAjustes() {
     guardarAjustes();
     const necesita = necesitaMotor();
-    if (cruda && necesita !== !!motor) ponerFlujo(salida());
+    if (cruda && necesita !== !!motor) ponerFlujo(salidaFinal());
     else if (motor) motor.ajustar(paramsMotor(), paramsCara());
     if (!paramsCara()) ponerEstadoCara(''); else if (!detector) cargarCara();
     $('btnFiltros').classList.toggle('activo', !!(paramsFiltro() || paramsCara()));
@@ -1177,6 +1230,87 @@
   pintarFiltros();
   if (paramsCara()) $('btnFiltros').classList.add('activo');
 
+  // ── Pantalla dividida (solo al transmitir desde la computadora) ─────
+  // Arriba tu cámara y abajo la foto, el nombre y el precio de la pieza que elegiste con 💍 Mostrar.
+  // Se arma en un lienzo vertical, así las clientas lo ven completo en su teléfono.
+  const esPC = !/Android|iPhone|iPad|iPod|Mobile|Silk/i.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
+    && !!(window.matchMedia && matchMedia('(pointer: fine)').matches);
+  if (esPC) document.body.classList.add('es-pc');
+  let dividida = false, comp = null, piezaDiv = null;
+  function crearCompositor() {
+    const W = 720, H = 1280, ALTO = 640;   // abajo quedan ~160 px libres: ahí la clienta tiene su barra de comentarios
+    const c = document.createElement('canvas'); c.width = W; c.height = H;
+    if (!c.captureStream) return null;
+    const g = c.getContext('2d');
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true;
+    v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(v);
+    const pista = c.captureStream(30).getVideoTracks()[0];
+    let vivo = true, foto = null, fotoSrc = null;
+    const recortar = (t, max) => { if (g.measureText(t).width <= max) return t; while (t && g.measureText(t + '…').width > max) t = t.slice(0, -1); return t + '…'; };
+    function cuadro() {
+      if (!vivo) return;
+      g.fillStyle = '#0a0804'; g.fillRect(0, 0, W, H);
+      if (v.readyState >= 2 && v.videoWidth) {
+        const k = Math.max(W / v.videoWidth, ALTO / v.videoHeight), w = v.videoWidth * k, h = v.videoHeight * k;
+        g.save(); g.beginPath(); g.rect(0, 0, W, ALTO); g.clip();
+        g.drawImage(v, (W - w) / 2, (ALTO - h) / 2, w, h);
+        g.restore();
+      }
+      const grad = g.createLinearGradient(0, 0, W, 0);
+      grad.addColorStop(0, '#b48226'); grad.addColorStop(.5, '#f0d880'); grad.addColorStop(1, '#b48226');
+      g.fillStyle = grad; g.fillRect(0, ALTO, W, 5);
+      const p = piezaDiv;
+      g.textAlign = 'center';
+      if (p) {
+        if (fotoSrc !== p.photo) {
+          fotoSrc = p.photo; foto = null;
+          if (p.photo) {
+            const im = new Image(), src = p.photo;
+            if (!src.startsWith('data:')) im.crossOrigin = 'anonymous';   // sin permiso no se dibuja (no se bloquea el video)
+            im.onload = () => { if (fotoSrc === src) foto = im; };
+            im.src = src;
+          }
+        }
+        const fy = ALTO + 24, fh = H - ALTO - 330;
+        if (foto && foto.naturalWidth) {
+          const k = Math.min((W - 80) / foto.naturalWidth, fh / foto.naturalHeight), w = foto.naturalWidth * k, h = foto.naturalHeight * k;
+          g.drawImage(foto, (W - w) / 2, fy + (fh - h) / 2, w, h);
+        }
+        g.fillStyle = '#fff'; g.font = '600 34px Montserrat, Arial, sans-serif';
+        g.fillText(recortar(p.name || '', W - 60), W / 2, H - 250);
+        g.fillStyle = '#e8c56e'; g.font = '800 44px Montserrat, Arial, sans-serif';
+        g.fillText(p.price ? '$' + p.price : '', W / 2, H - 192);
+      } else {
+        g.fillStyle = 'rgba(255,255,255,.6)'; g.font = '500 30px Montserrat, Arial, sans-serif';
+        g.fillText('Elige una pieza con 💍 Mostrar', W / 2, ALTO + (H - ALTO - 160) / 2);
+      }
+      setTimeout(cuadro, 33);   // con temporizador: sigue enviando aunque la ventana quede detrás
+    }
+    return {
+      pista,
+      fuente(s) { const t = s.getVideoTracks()[0]; if (!v.srcObject || v.srcObject.getVideoTracks()[0] !== t) { v.srcObject = new MediaStream([t]); v.play().catch(() => {}); } },
+      arrancar() { cuadro(); },
+      parar() { vivo = false; pista.stop(); v.srcObject = null; v.remove(); },
+    };
+  }
+  // Lo que se envía: la cámara (con efectos o no) y, si está activa, la pantalla dividida
+  function salidaFinal() {
+    const base = salida();
+    if (!dividida || !base) { if (comp) { comp.parar(); comp = null; } return base; }
+    if (!comp) { comp = crearCompositor(); if (!comp) { dividida = false; return base; } comp.fuente(base); comp.arrancar(); }
+    else comp.fuente(base);
+    return new MediaStream([comp.pista, ...base.getAudioTracks()]);
+  }
+  $('btnDividir').onclick = () => {
+    dividida = !dividida;
+    if (dividida && !piezaDiv && destacadoId) piezaDiv = productos.find(x => x.id === destacadoId) || null;
+    if (cruda) ponerFlujo(salidaFinal());
+    $('btnDividir').classList.toggle('activo', dividida);
+    aviso(dividida ? (piezaDiv ? 'Pantalla dividida' : 'Pantalla dividida: elige una pieza con 💍 Mostrar') : 'Pantalla completa', 2000);
+  };
+
   function ponerFlujo(nuevo) {
     const anterior = flujo;
     flujo = nuevo;
@@ -1184,7 +1318,7 @@
     nuevo.getVideoTracks().forEach(t => { try { t.contentHint = 'detail'; } catch (e) {} });
     const v = $('cam');
     v.srcObject = nuevo;
-    v.classList.toggle('espejo', camara === 'user' && !simulada);
+    v.classList.toggle('espejo', camara === 'user' && !simulada && !dividida);
     v.play().catch(() => {});
     // Las clientas conectadas pasan a ver la nueva cámara sin reconectarse
     clientas.forEach(({ pc }) => pc.getSenders().forEach(s => {
@@ -1270,7 +1404,7 @@
     enVivo = true;
     $('previa').classList.add('oculto');
     $('stage').classList.add('vivo');
-    ['reloj', 'vistas', 'corazones', 'comentarios', 'barra'].forEach(id => $(id).classList.remove('oculto'));
+    ['reloj', 'vistas', 'corazones', 'pedidos', 'comentarios', 'barra'].forEach(id => $(id).classList.remove('oculto'));
     $('tag').textContent = 'LIVE'; $('tag').classList.remove('prev');
     $('btnSalir').textContent = 'Terminar'; $('btnSalir').classList.add('fin');
 
@@ -1465,7 +1599,100 @@
     for (const x of caja.children) { if (Number(x.dataset.tms) > Number(d.dataset.tms)) { sig = x; break; } }
     caja.insertBefore(d, sig);
     while (caja.children.length > 30) caja.removeChild(caja.firstChild);
-    if (tipo === 'pedido' && navigator.vibrate) navigator.vibrate(120);
+    if (tipo === 'pedido') avisarPedido(c);
+  }
+
+  // ── «Lo quiero»: aviso grande arriba, sonido y lista de pedidos ───────
+  let pedidos = [], colaPedidos = [], pedidoTimer = null, audioPed = null;
+  const piezaDePedido = t => String(t || '').replace(/^🛒\s*(quiere|wants)\s*/i, '');
+  function avisarPedido(c) {
+    const p = { nombre: c.nombre || 'Clienta', pieza: piezaDePedido(c.texto), tms: Number(c.tms) || Date.now() };
+    pedidos.push(p);
+    $('pedidos').textContent = '🛒 ' + pedidos.length;
+    if ($('pedidosHoja').classList.contains('on')) pintarPedidos();
+    if (p.tms < Date.now() - 20000) return;      // pedidos de antes (al volver a entrar): solo a la lista
+    colaPedidos.push(p);
+    if (!pedidoTimer) siguientePedido();
+  }
+  function siguientePedido() {
+    const p = colaPedidos.shift(), a = $('pedidoAviso');
+    if (!p) { a.classList.remove('on'); pedidoTimer = null; return; }
+    a.innerHTML = '<span>🛒</span><div>' + esc(p.nombre) + ' quiere<small>' + esc(p.pieza) + '</small></div>';
+    a.classList.add('on');
+    sonidoPedido();
+    if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+    pedidoTimer = setTimeout(() => { a.classList.remove('on'); pedidoTimer = setTimeout(siguientePedido, 400); }, 4500);
+  }
+  function sonidoPedido() {
+    try {
+      audioPed = audioPed || new (window.AudioContext || window.webkitAudioContext)();
+      const t = audioPed.currentTime;
+      [880, 1320].forEach((f, i) => {
+        const o = audioPed.createOscillator(), g = audioPed.createGain();
+        o.frequency.value = f; o.type = 'sine';
+        g.gain.setValueAtTime(0, t + i * .12); g.gain.linearRampToValueAtTime(.12, t + i * .12 + .02); g.gain.exponentialRampToValueAtTime(.001, t + i * .12 + .35);
+        o.connect(g).connect(audioPed.destination); o.start(t + i * .12); o.stop(t + i * .12 + .4);
+      });
+    } catch (e) {}
+  }
+  function pintarPedidos() {
+    $('pedTitulo').textContent = pedidos.length === 1 ? '1 pedido en este en vivo' : pedidos.length + ' pedidos en este en vivo';
+    $('pedLista').innerHTML = pedidos.length ? pedidos.slice().reverse().map(p => {
+      const h = new Date(p.tms).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+      return '<div class="ped-fila"><span class="con-ini">' + esc(p.nombre.charAt(0).toUpperCase()) + '</span><div><b>' + esc(p.nombre) + '</b><small>' + esc(p.pieza) + '</small></div><time>' + h + '</time></div>';
+    }).join('') : '<div class="vacio">Todavía nadie ha tocado «Lo quiero».</div>';
+  }
+  $('pedidos').onclick = () => { pintarPedidos(); $('pedidosHoja').classList.add('on'); };
+  $('pedCerrar').onclick = () => $('pedidosHoja').classList.remove('on');
+
+  // ── Sorteo en vivo ──────────────────────────────────────────────────
+  function participantes() { return [...clientas.entries()].filter(([, c]) => c.conectadaDesde && c.pc.connectionState === 'connected'); }
+  $('btnSorteo').onclick = () => {
+    if (!enVivo) { aviso('El sorteo se hace durante el en vivo'); return; }
+    const n = participantes().length;
+    $('sorteoInfo').textContent = n ? (n === 1 ? 'Hay 1 clienta conectada participando.' : 'Hay ' + n + ' clientas conectadas participando.') : 'Todavía no hay clientas conectadas.';
+    $('sorteoHoja').classList.add('on');
+  };
+  $('sorteoCerrar').onclick = () => $('sorteoHoja').classList.remove('on');
+  $('btnSortear').onclick = async () => {
+    const lista = participantes();
+    if (!lista.length) { aviso('Todavía no hay clientas conectadas para sortear', 3000); return; }
+    const [id, c] = lista[Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296 * lista.length)];
+    const s = { ms: Date.now(), ganadora: c.nombre || 'Invitada', ganadoraId: id, premio: $('premio').value.trim().slice(0, 60),
+      nombres: lista.map(([, x]) => x.nombre || 'Invitada').slice(0, 40) };
+    $('sorteoHoja').classList.remove('on');
+    try { await estadoRef.update({ sorteo: s }); } catch (e) { aviso('No se pudo hacer el sorteo'); return; }
+    mostrarSorteo(s, false);
+    db.collection(NS + '_sesiones').doc(sesion).collection('comentarios')
+      .add({ nombre: 'Pleaseme', texto: '🎁 Ganadora del sorteo: ' + s.ganadora + (s.premio ? ' · ' + s.premio : ''), tipo: 'tienda', tms: Date.now() }).catch(() => {});
+  };
+
+  function mostrarSorteo(s, soyYo) {
+    const box = $('sorteoShow');
+    box.innerHTML = '<div class="so-caja"><div class="so-tit">🎁 ' + 'SORTEO EN VIVO' + '</div><div class="so-nombre"></div><div class="so-premio"></div></div>';
+    box.classList.add('on');
+    const caja = box.firstChild, nom = caja.querySelector('.so-nombre'), pr = caja.querySelector('.so-premio');
+    const nombres = (s.nombres && s.nombres.length > 1) ? s.nombres : [s.ganadora];
+    let i = Math.floor(Math.random() * nombres.length);
+    const t0 = Date.now(), dura = 3200;
+    (function paso() {
+      const k = (Date.now() - t0) / dura;
+      if (k < 1) { nom.textContent = nombres[i++ % nombres.length]; setTimeout(paso, 60 + k * k * 280); return; }
+      nom.textContent = s.ganadora;
+      caja.classList.add('gano');
+      pr.textContent = soyYo ? (() => s.premio ? 'Gana: ' + s.premio : '¡Felicidades!')(true) : (() => s.premio ? 'Gana: ' + s.premio : '¡Felicidades!')(false);
+      for (let j = 0; j < 40; j++) {
+        const c = document.createElement('i');
+        c.className = 'so-confeti';
+        c.style.left = Math.random() * 100 + '%';
+        c.style.background = ['#e8c56e', '#ff3b5c', '#fff', '#f0d880', '#ff8fab'][j % 5];
+        c.style.animationDuration = (1.6 + Math.random() * 1.6) + 's';
+        c.style.animationDelay = (Math.random() * .5) + 's';
+        box.appendChild(c);
+      }
+      
+      setTimeout(() => box.classList.remove('on'), 7500);
+    })();
   }
 
   $('barra').onsubmit = async e => {
@@ -1531,6 +1758,7 @@
     $('stage').classList.toggle('con-prod', !!p);
     $('stage').style.setProperty('--alto-previa', $('previa').offsetHeight + 24 + 'px');
     if (p) {
+      piezaDiv = p;
       $('destImg').src = p.photo || '';
       $('destNom').textContent = p.name;
       $('destPrecio').textContent = '$' + p.price;

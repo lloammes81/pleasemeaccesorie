@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<script>(function(){var V='20261211-4';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
+<script>(function(){var V='20261212-1';window.APP_VERSION=V;var u=new URL(location.href);if(u.searchParams.get('v')!==V){u.searchParams.set('v',V);location.replace(u.toString());}})();</script>
 <script>(function(){
 /* Autocomprobación de versión. El rompe-caché de arriba compara el parámetro ?v=
    contra la V del HTML que ya se está ejecutando: si el navegador sirvió una copia
@@ -9186,6 +9186,18 @@ setLang(_lang);
   #pmLive .lv-hoja b { font-size: 15px; color: #e8c56e; }
   #pmLive .lv-hoja input { border: 1px solid rgba(232,197,110,.35); border-radius: 10px; background: rgba(0,0,0,.35); color: #fff; padding: 12px 14px; font-family: inherit; font-size: 16px; outline: none; }
   #pmLive .lv-hoja button { border: none; border-radius: 10px; padding: 13px; background: linear-gradient(135deg, #b48226, #f0d880); color: #1a1206; font-family: inherit; font-weight: 700; font-size: 13px; cursor: pointer; }
+  #pmLive .lv-sorteo { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); overflow: hidden; }
+  #pmLive .lv-sorteo.on { display: flex; }
+
+  #pmLive .so-caja { position: relative; z-index: 1; width: min(86%, 340px); padding: 22px 18px; border-radius: 20px; background: linear-gradient(160deg, #1c150a, #0d0a05);
+    border: 1px solid #e8c56e; text-align: center; color: #fff; box-shadow: 0 10px 40px rgba(0,0,0,.6); }
+  #pmLive .so-tit { font-size: 12px; letter-spacing: 2px; color: #e8c56e; font-weight: 700; }
+  #pmLive .so-nombre { font-size: 30px; font-weight: 800; margin: 14px 0 6px; min-height: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pmLive .so-premio { font-size: 14px; opacity: .9; min-height: 18px; }
+  #pmLive .so-caja.gano .so-nombre { color: #ffd76a; animation: soPop .5s; }
+  #pmLive .so-confeti { position: absolute; top: -16px; width: 8px; height: 14px; border-radius: 2px; animation: soCae linear forwards; }
+  @keyframes soPop { 0% { transform: scale(.6); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+  @keyframes soCae { to { transform: translateY(110vh) rotate(720deg); } }
   #pmLive .lv-aviso { position: absolute; top: 40%; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 999px; background: rgba(0,0,0,.75);
     border: 1px solid rgba(232,197,110,.6); color: #f0d880; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
   #pmLive .lv-aviso.on { opacity: 1; }
@@ -9284,6 +9296,7 @@ setLang(_lang);
           <button type="submit" id="lvEnviar"></button>
         </form>
         <div class="lv-aviso" id="lvAviso"></div>
+        <div class="lv-sorteo" id="lvSorteo"></div>
         <div class="lv-estado" id="lvEstado"></div>
         <div class="lv-hoja" id="lvHoja">
           <b id="lvHojaTit"></b>
@@ -9378,7 +9391,46 @@ setLang(_lang);
     $('lvVistas').textContent = '👁 ' + (Number(estado.espectadores) || 0);
     pintarCorazones();
     pintarProducto();
+    pintarSorteo();
     if (!antes || antes.sesion !== estado.sesion || !antes.activo) { reintentos = 0; conectar(); escucharComentarios(); }
+  }
+
+  // ── Sorteo: la ruleta de nombres y la ganadora; la que ganó ve «¡Ganaste!» ──
+  let sorteoVisto = 0;
+  function pintarSorteo() {
+    const s = estado && estado.sorteo;
+    if (!s || !s.ms || s.ms <= sorteoVisto) return;
+    sorteoVisto = s.ms;
+    if (Date.now() - s.ms > 30000) return;      // sorteo de hace rato: no se repite al entrar
+    mostrarSorteoLv(s, !!(s.ganadoraId && s.ganadoraId === miId));
+  }
+
+  function mostrarSorteoLv(s, soyYo) {
+    const box = $('lvSorteo');
+    box.innerHTML = '<div class="so-caja"><div class="so-tit">🎁 ' + L('SORTEO EN VIVO', 'LIVE GIVEAWAY') + '</div><div class="so-nombre"></div><div class="so-premio"></div></div>';
+    box.classList.add('on');
+    const caja = box.firstChild, nom = caja.querySelector('.so-nombre'), pr = caja.querySelector('.so-premio');
+    const nombres = (s.nombres && s.nombres.length > 1) ? s.nombres : [s.ganadora];
+    let i = Math.floor(Math.random() * nombres.length);
+    const t0 = Date.now(), dura = 3200;
+    (function paso() {
+      const k = (Date.now() - t0) / dura;
+      if (k < 1) { nom.textContent = nombres[i++ % nombres.length]; setTimeout(paso, 60 + k * k * 280); return; }
+      nom.textContent = s.ganadora;
+      caja.classList.add('gano');
+      pr.textContent = soyYo ? (yo => yo ? L('¡Ganaste! 🎉', 'You won! 🎉') + (s.premio ? ' ' + L('Tu premio: ', 'Your prize: ') + s.premio : '') : (s.premio ? L('Gana: ', 'Wins: ') + s.premio : L('¡Felicidades!', 'Congratulations!')))(true) : (yo => yo ? L('¡Ganaste! 🎉', 'You won! 🎉') + (s.premio ? ' ' + L('Tu premio: ', 'Your prize: ') + s.premio : '') : (s.premio ? L('Gana: ', 'Wins: ') + s.premio : L('¡Felicidades!', 'Congratulations!')))(false);
+      for (let j = 0; j < 40; j++) {
+        const c = document.createElement('i');
+        c.className = 'so-confeti';
+        c.style.left = Math.random() * 100 + '%';
+        c.style.background = ['#e8c56e', '#ff3b5c', '#fff', '#f0d880', '#ff8fab'][j % 5];
+        c.style.animationDuration = (1.6 + Math.random() * 1.6) + 's';
+        c.style.animationDelay = (Math.random() * .5) + 's';
+        box.appendChild(c);
+      }
+      if (soyYo) setTimeout(() => comentar('comentario', L('🎉 ¡Gané el sorteo!', '🎉 I won the giveaway!')), 1500);   // así la tienda sabe su nombre
+      setTimeout(() => box.classList.remove('on'), 7500);
+    })();
   }
 
   function avisoCatalogo(txt) {
