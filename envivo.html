@@ -29,6 +29,12 @@
   #stage { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: calc(100vh * 9 / 16); overflow: hidden; background: #0a0804; }
   #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #cam.espejo { transform: scaleX(-1); }
+  #stage { touch-action: none; }
+  #hoja, #filtros, #ajustes, #conectadas, #lista, #conLista, .fx-pane, #filtrosLista, #looksLista { touch-action: pan-x pan-y; }
+  #zoomTag { position: absolute; top: calc(54px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; display: none;
+    padding: 5px 12px; border: 1px solid rgba(255,255,255,.25); border-radius: 999px; background: rgba(0,0,0,.55); color: #fff;
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+  #zoomTag.on { display: block; }
   .sombra-top { position: absolute; left: 0; right: 0; top: 0; height: 150px; background: linear-gradient(rgba(0,0,0,.6), transparent); pointer-events: none; }
   .sombra-bot { position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(transparent, rgba(0,0,0,.7)); pointer-events: none; }
 
@@ -189,6 +195,7 @@
 
 <div id="stage" class="oculto">
   <video id="cam" playsinline autoplay muted class="espejo"></video>
+  <button type="button" id="zoomTag" title="Toca para volver a 1×">1×</button>
   <div id="sinCamara" class="oculto"></div>
   <div class="sombra-top"></div><div class="sombra-bot"></div>
 
@@ -267,6 +274,7 @@
     <div class="fx-pane" data-pane="filtros">
       <div id="filtrosLista"></div>
       <div class="fx-fila" id="intFila"><label>Intensidad</label><input type="range" min="0" max="100" step="1" id="intensidad"><output id="intVal">100</output></div>
+      <div class="fx-fila"><label>Nitidez</label><input type="range" min="0" max="100" step="1" data-aj="nit" class="barra-nit"><output class="val-nit">60</output></div>
     </div>
     <div class="fx-pane" data-pane="retoque">
       <div class="fx-estado"></div>
@@ -551,7 +559,7 @@
   let filtro = (() => { try { return localStorage.getItem('pm_envivo_filtro') || 'normal'; } catch (e) { return 'normal'; } })();
   // intensidad de cada filtro, retoque, maquillaje y tonos elegidos (se recuerdan en este equipo)
   const AJ = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem('pm_envivo_ajustes') || '{}') || {}; } catch (e) {}
-    return { int: a.int || {}, ret: a.ret || {}, maq: a.maq || {}, tono: a.tono || {}, look: a.look || '' }; })();
+    return { int: a.int || {}, ret: a.ret || {}, maq: a.maq || {}, tono: a.tono || {}, look: a.look || '', nit: a.nit ?? 60 }; })();
   const guardarAjustes = () => { try { localStorage.setItem('pm_envivo_ajustes', JSON.stringify(AJ)); } catch (e) {} };
   const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -563,6 +571,11 @@
     Object.keys(f.p).forEach(key => { const b = neutro[key] ?? 0; p[key] = b + (f.p[key] - b) * k; });
     return k > 0 ? p : null;
   }
+  // Lo que recibe el motor: el filtro, la nitidez y el zoom digital
+  function paramsMotor() {
+    return { ...(paramsFiltro() || {}), nit: (AJ.nit || 0) / 100 * .9, zoom: [zoomCen[0], zoomCen[1], zoomDig] };
+  }
+  const necesitaMotor = () => !!(paramsFiltro() || paramsCara() || zoomDig > 1.01);
   function paramsCara() {
     const v = k => (Number(AJ.ret[k] ?? AJ.maq[k]) || 0) / 100;
     const tono = k => hexRGB((TONOS[k][AJ.tono[k] || 0] || TONOS[k][0])[1]);
@@ -577,7 +590,7 @@
   const FRAG = `precision mediump float;varying vec2 uv;
     uniform sampler2D t,m1,m2,m3,m4;uniform vec2 px;uniform float asp;
     uniform float br,co,sa,ca,se,be,ro,lu,gw;
-    uniform float cara,mir,die,lab,rub,som,del,luz,ton,pes,ilu,con;
+    uniform float cara,mir,die,lab,rub,som,del,luz,ton,pes,ilu,con,nit;uniform vec3 zm;
     uniform vec3 cLab,cRub,cSom;
     uniform vec4 wp[10];uniform vec2 wd[10];uniform vec4 ojo[2];
     vec2 deformar(vec2 q){
@@ -594,15 +607,16 @@
     }
     vec3 suave(vec3 a,vec3 b){return mix(2.*a*b+a*a*(1.-2.*b),sqrt(a)*(2.*b-1.)+2.*a*(1.-b),step(.5,b));}
     void main(){
-      vec2 q=cara>.5?deformar(uv):uv;
+      vec2 u0=zm.xy+(uv-.5)/zm.z;                 // zoom digital (pellizco)
+      vec2 q=cara>.5?deformar(u0):u0;
       vec3 c=texture2D(t,q).rgb,c0=c;
       vec3 k1=vec3(0.),k2=vec3(0.),k3=vec3(0.),k4=vec3(0.);
       if(cara>.5){k1=texture2D(m1,q).rgb;k2=texture2D(m2,q).rgb;k3=texture2D(m3,q).rgb;k4=texture2D(m4,q).rgb;}
       float labio=clamp(k1.r-k1.g,0.,1.);
       vec3 s=c,g=c;float pc=0.;
-      if(be>0.||gw>0.||cara>.5){
+      if(be>0.||gw>0.||cara>.5||nit>0.){
         vec2 a2=vec2(px.x/px.y,1.);
-        float ws=1.;
+        float ws=1.;vec3 g1=c0;
         for(int i=0;i<12;i++){
           float a=float(i)*.5236;
           vec2 o=vec2(cos(a),sin(a))*a2;
@@ -610,18 +624,19 @@
           vec3 n2=texture2D(t,q+vec2(o.x*.866-o.y*.5,o.x*.5+o.y*.866)*.014).rgb;
           vec3 d1=n1-c0,d2=n2-c0;
           float w1=exp(-dot(d1,d1)*40.),w2=exp(-dot(d2,d2)*40.);
-          s+=n1*w1+n2*w2;ws+=w1+w2;g+=n1+n2;
+          s+=n1*w1+n2*w2;ws+=w1+w2;g+=n1+n2;g1+=n1;
         }
-        s/=ws;g/=25.;
+        s/=ws;g/=25.;g1/=13.;
         float Y=dot(c,vec3(.299,.587,.114));
         float cb=(c.b-Y)*.564+.5,cr=(c.r-Y)*.713+.5;
         float piel=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.12,.25,Y);
         pc=piel;
         if(cara>.5)piel*=mix(.35,1.,k3.r);
         piel*=(1.-k1.b)*(1.-.7*labio);
-        float fuerza=clamp(be*mix(.15,1.,piel)+ton*piel*.4,0.,1.);
+        float fuerza=clamp(be*mix(.15,.85,piel)+ton*piel*.35,0.,.9);
         c=mix(c,s,fuerza);
-        c+=(c0-s)*.12*fuerza;
+        c+=(c0-s)*.3*fuerza;                       // deja la textura fina de la piel: se ve nítida, no borrosa
+        c+=(c0-g1)*nit*mix(1.3,.7,piel);           // nitidez: realza detalles (ojos, cabello, joyas) y un poco la piel
         c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y)*.22;
         float rojo=max(0.,c.r-(c.g+c.b)*.5-.16);c.r-=rojo*ton*piel*.6;
         c=mix(c,1.-(1.-c)*(1.-g*.55),gw);
@@ -680,7 +695,7 @@
       return tx;
     });
     const u = {};
-    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con',
+    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'nit', 'zm',
       'cLab', 'cRub', 'cSom', 'wp', 'wd', 'ojo'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
     gl.uniform1i(u.t, 0); gl.uniform1i(u.m1, 1); gl.uniform1i(u.m2, 2); gl.uniform1i(u.m3, 3); gl.uniform1i(u.m4, 4);
     let versionMascara = -1;
@@ -692,8 +707,10 @@
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texturas[0]);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
         gl.uniform2f(u.px, 1 / w, 1 / h); gl.uniform1f(u.asp, w / h);
-        const v = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, lu: 0, gw: 0, ...(p || {}) };
+        const v = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, lu: 0, gw: 0, nit: 0, ...(p || {}) };
+        const z = v.zoom || [.5, .5, 1]; delete v.zoom;
         Object.keys(v).forEach(k => gl.uniform1f(u[k], v[k]));
+        gl.uniform3f(u.zm, z[0], z[1], z[2]);
         gl.uniform1f(u.cara, d ? 1 : 0);
         if (d) {
           if (d.version !== versionMascara) {
@@ -909,8 +926,8 @@
 
   // Lo que se envía: la cámara tal cual, o pasada por los efectos
   function salida() {
-    const p = paramsFiltro(), cr = paramsCara();
-    if (!p && !cr) { if (motor) { motor.parar(); motor = null; } return cruda; }
+    const p = paramsMotor(), cr = paramsCara();
+    if (!necesitaMotor()) { if (motor) { motor.parar(); motor = null; } return cruda; }
     if (!motor) {
       motor = crearMotor();
       if (!motor) { aviso('Este teléfono no permite filtros', 3000); return cruda; }
@@ -921,17 +938,19 @@
   function usarCamara(nueva) {
     const vieja = cruda;
     cruda = nueva;
+    zoom = 1; zoomDig = 1; zoomCen = [.5, .5];
     ponerFlujo(salida());
+    prepararZoom();
     if (vieja && vieja !== nueva) vieja.getTracks().forEach(t => t.stop());
   }
   // Aplica los cambios: solo rehace la transmisión si hay que encender o apagar el motor
   function aplicarAjustes() {
     guardarAjustes();
-    const necesita = !!(paramsFiltro() || paramsCara());
+    const necesita = necesitaMotor();
     if (cruda && necesita !== !!motor) ponerFlujo(salida());
-    else if (motor) motor.ajustar(paramsFiltro(), paramsCara());
+    else if (motor) motor.ajustar(paramsMotor(), paramsCara());
     if (!paramsCara()) ponerEstadoCara(''); else if (!detector) cargarCara();
-    $('btnFiltros').classList.toggle('activo', necesita);
+    $('btnFiltros').classList.toggle('activo', !!(paramsFiltro() || paramsCara()));
   }
   function aplicarLook(id) {
     const L = LOOKS.find(x => x.id === id);
@@ -958,6 +977,89 @@
 
   // ── Pantalla de efectos: Filtros (con miniaturas) · Retoque · Maquillaje ──
   let pestana = 'looks';
+
+  // ── Zoom: pellizco con dos dedos, rueda del mouse; doble toque vuelve a 1× ──
+  // Si la cámara del teléfono tiene zoom propio se usa ese (más calidad); si no, zoom digital
+  // en el lienzo. Las clientas ven el mismo acercamiento.
+  let zoom = 1, zoomDig = 1, zoomCen = [.5, .5], zoomHW = null, zoomTimer = 0, zoomPend = null;
+  function prepararZoom() {
+    zoom = 1; zoomDig = 1; zoomCen = [.5, .5]; zoomHW = null;
+    const t = cruda && cruda.getVideoTracks()[0];
+    try {
+      const cap = t && t.getCapabilities && t.getCapabilities();
+      if (cap && cap.zoom && cap.zoom.max > cap.zoom.min) zoomHW = { t, min: cap.zoom.min, max: cap.zoom.max };
+    } catch (e) {}
+    if (zoomHW) try { zoomHW.t.applyConstraints({ advanced: [{ zoom: zoomHW.min }] }).catch(() => {}); } catch (e) {}
+    pintarZoom();
+  }
+  const zoomMax = () => zoomHW ? Math.min(zoomHW.max / zoomHW.min, 8) : 3;
+  // punto de la pantalla → punto de la imagen que se envía (0–1)
+  function puntoImagen(x, y) {
+    const v = $('cam'), rc = v.getBoundingClientRect(), vw = v.videoWidth || rc.width, vh = v.videoHeight || rc.height;
+    const k = Math.max(rc.width / vw, rc.height / vh);
+    let ux = (x - rc.left - (rc.width - vw * k) / 2) / (vw * k), uy = (y - rc.top - (rc.height - vh * k) / 2) / (vh * k);
+    if (v.classList.contains('espejo')) ux = 1 - ux;
+    return [Math.min(1, Math.max(0, ux)), Math.min(1, Math.max(0, uy))];
+  }
+  function ponerZoom(z, pantalla) {
+    z = Math.min(zoomMax(), Math.max(1, z));
+    if (zoomHW) {
+      zoom = z;
+      zoomPend = Math.min(zoomHW.max, zoomHW.min * z);
+      if (!zoomTimer) zoomTimer = setTimeout(() => {          // la cámara no acepta cambios muy seguidos
+        zoomTimer = 0;
+        try { zoomHW.t.applyConstraints({ advanced: [{ zoom: zoomPend }] }).catch(() => {}); } catch (e) {}
+      }, 60);
+    } else {
+      // el punto bajo los dedos se queda en su lugar mientras se acerca
+      if (pantalla) {
+        const u = puntoImagen(pantalla[0], pantalla[1]);
+        const src = [zoomCen[0] + (u[0] - .5) / zoomDig, zoomCen[1] + (u[1] - .5) / zoomDig];
+        zoomCen = [src[0] - (u[0] - .5) / z, src[1] - (u[1] - .5) / z];
+      }
+      const m = .5 / z;
+      zoomCen = [Math.min(1 - m, Math.max(m, zoomCen[0])), Math.min(1 - m, Math.max(m, zoomCen[1]))];
+      zoom = zoomDig = z;
+      aplicarAjustes();
+    }
+    pintarZoom();
+  }
+  function pintarZoom() {
+    const t = $('zoomTag');
+    t.textContent = zoom.toFixed(1).replace('.0', '') + '×';
+    t.classList.toggle('on', zoom > 1.04);
+  }
+  (function gestosZoom() {
+    const st = $('stage'), dedos = new Map();
+    let ini = null, ultimoToque = 0;
+    const libre = e => !e.target.closest('button, input, textarea, select, form, a, #hoja, #filtros, #ajustes, #conectadas, #destacado, .lado, #previa, .top');
+    const medir = () => { const p = [...dedos.values()]; return { d: Math.hypot(p[0][0] - p[1][0], p[0][1] - p[1][1]), c: [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2] }; };
+    st.addEventListener('pointerdown', e => {
+      if (!libre(e) || !cruda) return;
+      dedos.set(e.pointerId, [e.clientX, e.clientY]);
+      if (dedos.size === 2) { const m = medir(); ini = { d: m.d || 1, z: zoom }; }
+      if (e.pointerType !== 'mouse' && dedos.size === 1) {            // doble toque: vuelve a 1×
+        const ahora = Date.now();
+        if (ahora - ultimoToque < 300 && zoom > 1.04) ponerZoom(1);
+        ultimoToque = ahora;
+      }
+    });
+    st.addEventListener('pointermove', e => {
+      if (!dedos.has(e.pointerId)) return;
+      dedos.set(e.pointerId, [e.clientX, e.clientY]);
+      if (dedos.size === 2 && ini) { e.preventDefault(); const m = medir(); ponerZoom(ini.z * m.d / ini.d, m.c); }
+    });
+    const soltar = e => { dedos.delete(e.pointerId); if (dedos.size < 2) ini = null; };
+    st.addEventListener('pointerup', soltar);
+    st.addEventListener('pointercancel', soltar);
+    st.addEventListener('wheel', e => {
+      if (!libre(e) || !cruda) return;
+      e.preventDefault();
+      ponerZoom(zoom * Math.exp(-e.deltaY * .0015), [e.clientX, e.clientY]);
+    }, { passive: false });
+    st.addEventListener('dblclick', e => { if (libre(e)) ponerZoom(1); });
+    $('zoomTag').onclick = () => ponerZoom(1);
+  })();
   const barra = (clave, nombre, valor) => `<div class="fx-fila"><label>${nombre}</label>
     <input type="range" min="0" max="100" step="1" value="${valor}" data-aj="${clave}"><output>${valor}</output></div>`;
   function pintarFiltros() {
@@ -966,14 +1068,19 @@
     const f = FILTROS.find(x => x.id === filtro);
     $('intFila').hidden = !(f && f.p);
     if (f && f.p) { const v = AJ.int[filtro] ?? 100; $('intensidad').value = v; $('intVal').textContent = v; }
+    pintarNitidez();
     $('btnFiltros').classList.toggle('activo', !!(paramsFiltro() || paramsCara()));
     pintarMiniaturas();
   }
   function pintarCara() {
-    $('retoqueLista').innerHTML = RETOQUE.map(([k, n]) => barra('ret.' + k, n, AJ.ret[k] || 0)).join('');
+    $('retoqueLista').innerHTML = barra('nit', 'Nitidez', AJ.nit) + RETOQUE.map(([k, n]) => barra('ret.' + k, n, AJ.ret[k] || 0)).join('');
+    pintarNitidez();
     $('maqLista').innerHTML = MAQUILLAJE.map(([k, n]) => barra('maq.' + k, n, AJ.maq[k] || 0) + (TONOS[k]
       ? `<div class="fx-tonos" data-tono="${k}">${TONOS[k].map(([tn, col], i) => `<button type="button" class="${(AJ.tono[k] || 0) === i ? 'on' : ''}" data-i="${i}" title="${tn}" style="background:${col}"></button>`).join('')}</div>`
       : '')).join('');
+  }
+  function pintarNitidez() {
+    document.querySelectorAll('input[data-aj="nit"]').forEach(x => { x.value = AJ.nit; if (x.nextElementSibling) x.nextElementSibling.textContent = AJ.nit; });
   }
   function mostrarPestana(p) {
     pestana = p;
@@ -1022,6 +1129,7 @@
     const r = e.target.closest('input[type=range]');
     if (!r) return;
     const v = Number(r.value);
+    if (r.dataset.aj === 'nit') { AJ.nit = v; pintarNitidez(); aplicarAjustes(); return; }
     AJ.look = '';
     if (r.id === 'intensidad') { AJ.int[filtro] = v; $('intVal').textContent = v; }
     else { const [g, k] = r.dataset.aj.split('.'); AJ[g][k] = v; r.nextElementSibling.textContent = v; }
@@ -1046,6 +1154,7 @@
     const anterior = flujo;
     flujo = nuevo;
     nuevo.getAudioTracks().forEach(t => t.enabled = micOn);
+    nuevo.getVideoTracks().forEach(t => { try { t.contentHint = 'detail'; } catch (e) {} });
     const v = $('cam');
     v.srcObject = nuevo;
     v.classList.toggle('espejo', camara === 'user' && !simulada);
@@ -1225,7 +1334,7 @@
     clientas.set(id, { pc, nombre: d.nombre || '' });
     pc.onconnectionstatechange = () => {
       const s = pc.connectionState;
-      if (s === 'connected') { limitarCalidad(pc); const c = clientas.get(id); if (c && !c.conectadaDesde) c.conectadaDesde = Date.now(); publicarConteo(); }
+      if (s === 'connected') { const c = clientas.get(id); if (c && !c.conectadaDesde) c.conectadaDesde = Date.now(); clientas.forEach(x => limitarCalidad(x.pc)); publicarConteo(); }
       if (s === 'failed' || s === 'closed') soltarClienta(id);
       if (s === 'disconnected') setTimeout(() => { if (pc.connectionState === 'disconnected') soltarClienta(id); }, 8000);
     };
@@ -1244,13 +1353,18 @@
     }
   }
 
+  // Más calidad cuando hay pocas clientas (cada una recibe su propia copia del video)
+  function bitrateVideo() {
+    let n = 0; clientas.forEach(c => { if (c.conectadaDesde) n++; });
+    return n <= 2 ? 2000000 : n <= 4 ? 1400000 : MAX_BITRATE;
+  }
   function limitarCalidad(pc) {
     pc.getSenders().forEach(s => {
       if (!s.track) return;
       const p = s.getParameters();
       if (!p.encodings || !p.encodings.length) p.encodings = [{}];
       // video limitado para que alcance a varias clientas; voz con más calidad (64 kbps, como música)
-      if (s.track.kind === 'video') p.encodings[0].maxBitrate = MAX_BITRATE;
+      if (s.track.kind === 'video') { p.encodings[0].maxBitrate = bitrateVideo(); p.degradationPreference = 'maintain-resolution'; }
       else { p.encodings[0].maxBitrate = 64000; p.encodings[0].priority = 'high'; p.encodings[0].networkPriority = 'high'; }
       s.setParameters(p).catch(() => {});
     });
@@ -1271,6 +1385,7 @@
     const c = clientas.get(id);
     if (!c) return;
     clientas.delete(id);
+    clientas.forEach(x => limitarCalidad(x.pc));
     try { c.pc.close(); } catch (e) {}
     pintarConectadas();
   }
