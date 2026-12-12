@@ -2995,7 +2995,7 @@ body.is-mobile #facturasFrame { height: calc(100dvh - 58px - 68px); }
           <div class="ev-estado" id="evEstado">Revisando…</div>
           <div class="ev-detalle" id="evDetalle"></div>
         </div>
-        <a class="ev-btn-vivo" id="evIniciar" href="envivo.html">🔴 Iniciar en vivo</a>
+        <a class="ev-btn-vivo" id="evIniciar" href="envivo.html" onclick="this.href='envivo.html?v=' + Date.now()">🔴 Iniciar en vivo</a>
       </div>
       <p class="ev-ayuda">Al tocar <b>Iniciar en vivo</b> se abre la cámara. Ahí escribes el título, eliges las piezas que vas a mostrar y empiezas cuando estés lista. En el momento en que inicies, <b>las clientas con avisos activados reciben una notificación</b> «🔴 ¡Pleaseme está en vivo!».</p>
       <div class="ev-grid">
