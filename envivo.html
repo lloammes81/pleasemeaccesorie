@@ -129,6 +129,30 @@
   .filtro.on span { border-color: #ff3b5c; box-shadow: 0 0 0 2px rgba(255,59,92,.35); }
   .filtro.on { font-weight: 700; }
   #filtros .nota { padding: 2px 16px calc(14px + env(safe-area-inset-bottom)); }
+  #filtros { max-height: 78%; }
+  .filtro span { position: relative; overflow: hidden; }
+  .filtro span canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s; }
+  .filtro span.foto canvas { opacity: 1; }
+  .filtro span.foto em { visibility: hidden; }
+  .filtro em { font-style: normal; }
+  #filtrosLista.espejo canvas { transform: scaleX(-1); }
+  .fx-tabs { display: flex; gap: 6px; padding: 0 14px 10px; }
+  .fx-tabs button { flex: 1; padding: 8px 4px; border: 1px solid rgba(232,197,110,.25); border-radius: 999px; background: none; color: #fff; font-family: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+  .fx-tabs button.on { background: #ff3b5c; border-color: #ff3b5c; }
+  .fx-pane { display: none; overflow-y: auto; min-height: 0; }
+  .fx-pane.on { display: block; }
+  .fx-fila { display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+  .fx-fila label { width: 112px; flex-shrink: 0; font-size: 12.5px; color: #f3e6c4; }
+  .fx-fila input[type=range] { flex: 1; accent-color: #ff3b5c; height: 28px; }
+  .fx-fila output { width: 30px; text-align: right; font-size: 12px; color: #e8c56e; font-variant-numeric: tabular-nums; }
+  #intFila[hidden] { display: none; }
+  .fx-tonos { display: flex; gap: 10px; padding: 0 16px 8px 140px; }
+  .fx-tonos button { width: 26px; height: 26px; border-radius: 50%; border: 2px solid rgba(255,255,255,.25); cursor: pointer; padding: 0; }
+  .fx-tonos button.on { border-color: #fff; box-shadow: 0 0 0 2px #ff3b5c; }
+  .fx-estado { margin: 0 16px 6px; font-size: 12px; color: #e8c56e; min-height: 16px; }
+  .fx-estado[data-e="error"] { color: #ff8a80; }
+  .fx-quitar { display: block; margin: 8px 16px 4px auto; padding: 7px 14px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; background: none; color: #fff; font-family: inherit; font-size: 12px; cursor: pointer; }
+  @media (max-width: 380px) { .fx-fila label { width: 92px; } .fx-tonos { padding-left: 120px; } }
   #aviso { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); max-width: 90%; padding: 11px 18px; border-radius: 14px; background: rgba(0,0,0,.8); border: 1px solid rgba(232,197,110,.6);
     color: #f0d880; font-size: 13px; font-weight: 600; text-align: center; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 20; }
   #aviso.on { opacity: 1; }
@@ -231,9 +255,23 @@
   </div>
 
   <div id="filtros">
-    <div class="hoja-cab"><b>Filtros</b><button type="button" id="filtrosCerrar">×</button></div>
-    <div id="filtrosLista"></div>
-    <p class="nota" id="filtrosNota">Las clientas ven el filtro que elijas. Con filtro, mantén esta pantalla al frente.</p>
+    <div class="hoja-cab"><b>Efectos de cámara</b><button type="button" id="filtrosCerrar">×</button></div>
+    <div class="fx-tabs"><button type="button" data-tab="filtros" class="on">Filtros</button><button type="button" data-tab="retoque">Retoque</button><button type="button" data-tab="maquillaje">Maquillaje</button></div>
+    <div class="fx-pane on" data-pane="filtros">
+      <div id="filtrosLista"></div>
+      <div class="fx-fila" id="intFila"><label>Intensidad</label><input type="range" min="0" max="100" step="1" id="intensidad"><output id="intVal">100</output></div>
+    </div>
+    <div class="fx-pane" data-pane="retoque">
+      <div class="fx-estado"></div>
+      <div id="retoqueLista"></div>
+      <button type="button" class="fx-quitar" data-quitar="ret">Quitar retoque</button>
+    </div>
+    <div class="fx-pane" data-pane="maquillaje">
+      <div class="fx-estado"></div>
+      <div id="maqLista"></div>
+      <button type="button" class="fx-quitar" data-quitar="maq">Quitar maquillaje</button>
+    </div>
+    <p class="nota" id="filtrosNota">Las clientas ven los efectos que elijas. Con efectos, mantén esta pantalla al frente.</p>
   </div>
 
   <div id="aviso"></div>
@@ -463,9 +501,10 @@
     }
   }
 
-  // ── Filtros (estilo TikTok) ─────────────────────────────────────────
-  // La cámara pasa por un lienzo WebGL que aplica el filtro; lo que se ve aquí es lo
-  // mismo que reciben las clientas. «Normal» envía la cámara directo, sin procesar.
+  // ── Filtros, retoque y maquillaje (estilo TikTok) ───────────────────
+  // La cámara pasa por un lienzo WebGL que aplica los efectos; lo que se ve aquí es lo
+  // mismo que reciben las clientas. Sin efectos se envía la cámara directo, sin procesar.
+  // El retoque y el maquillaje detectan la cara con MediaPipe (se descarga solo al usarlos).
   const FILTROS = [
     { id: 'normal',  nombre: 'Normal',   ico: '⭕', fondo: '#333' },
     { id: 'joven',   nombre: 'Joven',    ico: '💆‍♀️', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', p: { be: 1, lu: .7, br: 1.06, sa: 1.05, ro: .3, gw: .15 } },
@@ -480,52 +519,110 @@
     { id: 'vintage', nombre: 'Vintage',  ico: '📷', fondo: 'linear-gradient(135deg,#a47148,#e6c79c)', p: { se: .55, co: 1.08, br: .97 } },
     { id: 'byn',     nombre: 'B/N',      ico: '🖤', fondo: 'linear-gradient(135deg,#111,#ddd)', p: { sa: 0, co: 1.15 } },
   ];
+  const RETOQUE = [['afinar', 'Afinar rostro'], ['ojos', 'Ojos grandes'], ['mirada', 'Iluminar mirada'], ['dientes', 'Dientes blancos']];
+  const MAQUILLAJE = [['labial', 'Labial'], ['rubor', 'Rubor'], ['sombra', 'Sombra de ojos'], ['delineado', 'Delineado']];
+  const TONOS = {
+    labial: [['Nude', '#b0645a'], ['Rosa', '#d45a78'], ['Rojo', '#b0142c'], ['Vino', '#6b1230'], ['Coral', '#e0624a']],
+    rubor:  [['Rosa', '#f07f98'], ['Durazno', '#f5a07a'], ['Coral', '#ee6f5f']],
+    sombra: [['Dorada', '#c9973a'], ['Café', '#8a5a3c'], ['Rosa', '#c4788c'], ['Ahumada', '#45404c']],
+  };
   let cruda = null, motor = null, simulada = false;
   let filtro = (() => { try { return localStorage.getItem('pm_envivo_filtro') || 'normal'; } catch (e) { return 'normal'; } })();
+  // intensidad de cada filtro, retoque, maquillaje y tonos elegidos (se recuerdan en este equipo)
+  const AJ = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem('pm_envivo_ajustes') || '{}') || {}; } catch (e) {}
+    return { int: a.int || {}, ret: a.ret || {}, maq: a.maq || {}, tono: a.tono || {} }; })();
+  const guardarAjustes = () => { try { localStorage.setItem('pm_envivo_ajustes', JSON.stringify(AJ)); } catch (e) {} };
+  const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
-  function crearMotor() {
-    const c = document.createElement('canvas');
-    if (!c.captureStream) return null;
+  function paramsFiltro() {
+    const f = FILTROS.find(x => x.id === filtro);
+    if (!f || !f.p) return null;
+    const k = (AJ.int[filtro] ?? 100) / 100, neutro = { br: 1, co: 1, sa: 1 };
+    const p = {};
+    Object.keys(f.p).forEach(key => { const b = neutro[key] ?? 0; p[key] = b + (f.p[key] - b) * k; });
+    return k > 0 ? p : null;
+  }
+  function paramsCara() {
+    const v = k => (Number(AJ.ret[k] ?? AJ.maq[k]) || 0) / 100;
+    const tono = k => hexRGB((TONOS[k][AJ.tono[k] || 0] || TONOS[k][0])[1]);
+    const c = { afinar: v('afinar'), ojos: v('ojos'), mirada: v('mirada'), dientes: v('dientes'),
+      labial: v('labial'), rubor: v('rubor'), sombra: v('sombra'), delineado: v('delineado'),
+      cLab: tono('labial'), cRub: tono('rubor'), cSom: tono('sombra') };
+    return Object.keys(c).some(k => typeof c[k] === 'number' && c[k] > 0) ? c : null;
+  }
+
+  // ── Dibujo en WebGL (lo usan la transmisión y las miniaturas) ──
+  const FRAG = `precision mediump float;varying vec2 uv;
+    uniform sampler2D t,m1,m2;uniform vec2 px;uniform float asp;
+    uniform float br,co,sa,ca,se,be,ro,lu,gw;
+    uniform float cara,mir,die,lab,rub,som,del;
+    uniform vec3 cLab,cRub,cSom;
+    uniform vec4 wp[10];uniform vec2 wd[10];uniform vec4 ojo[2];
+    vec2 deformar(vec2 q){
+      vec2 p=q;
+      for(int i=0;i<10;i++){
+        float x=length((q-wp[i].xy)*vec2(asp,1.))/max(wp[i].z,1e-4);
+        if(x<1.){float f=1.-x*x;p-=wd[i]*f*f;}
+      }
+      for(int i=0;i<2;i++){
+        float x=length((q-ojo[i].xy)*vec2(asp,1.))/max(ojo[i].z,1e-4);
+        if(x<1.)p+=(q-ojo[i].xy)*(-ojo[i].w*(1.-x*x));
+      }
+      return p;
+    }
+    void main(){
+      vec2 q=cara>.5?deformar(uv):uv;
+      vec3 c=texture2D(t,q).rgb;
+      vec3 k1=vec3(0.),k2=vec3(0.);
+      if(cara>.5){k1=texture2D(m1,q).rgb;k2=texture2D(m2,q).rgb;}
+      float labio=clamp(k1.r-k1.g,0.,1.);
+      if(be>0.||gw>0.||mir*cara>0.){
+        vec2 a2=vec2(px.x/px.y,1.);
+        vec3 s=c,g=c;float ws=1.;
+        for(int i=0;i<12;i++){
+          float a=float(i)*.5236;
+          vec2 o=vec2(cos(a),sin(a))*a2;
+          vec3 n1=texture2D(t,q+o*.006).rgb;
+          vec3 n2=texture2D(t,q+vec2(o.x*.866-o.y*.5,o.x*.5+o.y*.866)*.014).rgb;
+          vec3 d1=n1-c,d2=n2-c;
+          float w1=exp(-dot(d1,d1)*40.),w2=exp(-dot(d2,d2)*40.);
+          s+=n1*w1+n2*w2;ws+=w1+w2;g+=n1+n2;
+        }
+        s/=ws;g/=25.;
+        float Y=dot(c,vec3(.299,.587,.114));
+        float cb=(c.b-Y)*.564+.5,cr=(c.r-Y)*.713+.5;
+        float piel=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.12,.25,Y);
+        piel*=(1.-k1.b)*(1.-.7*labio);
+        c=mix(c,s,clamp(be*mix(.15,1.,piel),0.,1.));
+        c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y)*.22;
+        c=mix(c,1.-(1.-c)*(1.-g*.55),gw);
+        c+=((c-g)*1.3+vec3(.05))*mir*k1.b;
+      }
+      if(cara>.5){
+        float Y=dot(c,vec3(.299,.587,.114));
+        c=mix(c,vec3(min(1.,Y*1.12+.05))*vec3(.98,1.,1.03),k1.g*die*smoothstep(.2,.45,Y)*.8);
+        c=mix(c,cLab*(.3+1.3*Y),labio*lab*.7);
+        c=mix(c,c*cRub*1.3,k2.r*rub*.55);
+        c=mix(c,c*cSom*1.45,k2.g*som*.6);
+        c=mix(c,c*.15,k2.b*del*.9);
+      }
+      c=(c-.5)*co+.5;c*=br;
+      float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sa);
+      c+=vec3(.08,.02,-.08)*ca+vec3(.06,-.03,.03)*ro;
+      vec3 sp=vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131)));
+      gl_FragColor=vec4(clamp(mix(c,sp,se),0.,1.),1.);
+    }`;
+  // En el sombreador: deformar() afina el contorno de la cara y hace de lupa suave
+  // sobre los ojos; el filtro bilateral suaviza solo la piel; luego dientes, labial,
+  // rubor, sombra y delineado se pintan con las máscaras m1 / m2 de la cara.
+  function crearRender(c) {
     const gl = c.getContext('webgl', { premultipliedAlpha: false, antialias: false });
     if (!gl) return null;
-    const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+    const sh = (tipo, src) => { const s = gl.createShader(tipo); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn('[Filtros]', gl.getShaderInfoLog(s)); return s; };
     const prog = gl.createProgram();
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 uv;void main(){uv=vec2((p.x+1.)*.5,(1.-p.y)*.5);gl_Position=vec4(p,0.,1.);}'));
-    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `precision mediump float;varying vec2 uv;uniform sampler2D t;uniform vec2 px;
-      uniform float br,co,sa,ca,se,be,ro,lu,gw;
-      void main(){
-        vec3 c=texture2D(t,uv).rgb;
-        if(be>0.||gw>0.){
-          // Piel suave (filtro bilateral): promedia los vecinos de color parecido,
-          // así borra arrugas, poros y manchas pero respeta ojos, labios y bordes.
-          vec2 asp=vec2(px.x/px.y,1.);
-          vec3 s=c, g=c; float ws=1.;
-          for(int i=0;i<12;i++){
-            float a=float(i)*.5236;
-            vec2 o=vec2(cos(a),sin(a))*asp;
-            vec3 m1=texture2D(t,uv+o*.006).rgb;
-            vec3 m2=texture2D(t,uv+vec2(o.x*.866-o.y*.5,o.x*.5+o.y*.866)*.014).rgb;
-            vec3 d1=m1-c, d2=m2-c;
-            float w1=exp(-dot(d1,d1)*40.), w2=exp(-dot(d2,d2)*40.);
-            s+=m1*w1+m2*w2; ws+=w1+w2; g+=m1+m2;
-          }
-          s/=ws; g/=25.;
-          // solo en la piel (tono de piel en YCbCr): las joyas y la ropa quedan nítidas
-          float Y=dot(c,vec3(.299,.587,.114));
-          float cb=(c.b-Y)*.564+.5, cr=(c.r-Y)*.713+.5;
-          float piel=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.12,.25,Y);
-          c=mix(c,s,clamp(be*mix(.15,1.,piel),0.,1.));
-          // aclara sombras de la cara (ojeras, líneas de expresión)
-          c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y)*.22;
-          // brillo suave tipo glow
-          c=mix(c,1.-(1.-c)*(1.-g*.55),gw);
-        }
-        c=(c-.5)*co+.5; c*=br;
-        float l=dot(c,vec3(.299,.587,.114)); c=mix(vec3(l),c,sa);
-        c+=vec3(.08,.02,-.08)*ca + vec3(.06,-.03,.03)*ro;
-        vec3 sp=vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131)));
-        gl_FragColor=vec4(clamp(mix(c,sp,se),0.,1.),1.);
-      }`));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG));
     gl.linkProgram(prog);
     if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
     gl.useProgram(prog);
@@ -534,52 +631,205 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const tex = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
-    [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
-    const u = {}; ['px', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
+    const texturas = [0, 1, 2].map(i => {
+      const tx = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
+      [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
+      [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR));
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array(3));
+      return tx;
+    });
+    const u = {};
+    ['t', 'm1', 'm2', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del',
+      'cLab', 'cRub', 'cSom', 'wp', 'wd', 'ojo'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
+    gl.uniform1i(u.t, 0); gl.uniform1i(u.m1, 1); gl.uniform1i(u.m2, 2);
+    let versionMascara = -1;
+    return {
+      canvas: c,
+      dibujar(src, w, h, p, d) {
+        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+        gl.viewport(0, 0, w, h);
+        gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texturas[0]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+        gl.uniform2f(u.px, 1 / w, 1 / h); gl.uniform1f(u.asp, w / h);
+        const v = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, lu: 0, gw: 0, ...(p || {}) };
+        Object.keys(v).forEach(k => gl.uniform1f(u[k], v[k]));
+        gl.uniform1f(u.cara, d ? 1 : 0);
+        if (d) {
+          if (d.version !== versionMascara) {
+            versionMascara = d.version;
+            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texturas[1]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, d.m1);
+            gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texturas[2]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, d.m2);
+          }
+          const a = d.aj;
+          gl.uniform1f(u.mir, a.mirada); gl.uniform1f(u.die, a.dientes); gl.uniform1f(u.lab, a.labial);
+          gl.uniform1f(u.rub, a.rubor); gl.uniform1f(u.som, a.sombra); gl.uniform1f(u.del, a.delineado);
+          gl.uniform3fv(u.cLab, a.cLab); gl.uniform3fv(u.cRub, a.cRub); gl.uniform3fv(u.cSom, a.cSom);
+          gl.uniform4fv(u.wp, d.wp); gl.uniform2fv(u.wd, d.wd); gl.uniform4fv(u.ojo, d.ojo);
+        } else {
+          ['mir', 'die', 'lab', 'rub', 'som', 'del'].forEach(k => gl.uniform1f(u[k], 0));
+        }
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      },
+    };
+  }
 
+  // ── Detección de cara (MediaPipe Face Landmarker, 478 puntos) ──
+  const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+  const MODELO_CARA = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+  let detector = null, cargaCara = null, estadoCara = '';
+  function cargarCara() {
+    if (cargaCara) return cargaCara;
+    ponerEstadoCara('cargando');
+    cargaCara = (async () => {
+      const mp = await import(MP + '/vision_bundle.mjs');
+      const archivos = await mp.FilesetResolver.forVisionTasks(MP + '/wasm');
+      const op = delegado => ({ baseOptions: { modelAssetPath: MODELO_CARA, delegate: delegado }, runningMode: 'VIDEO', numFaces: 1 });
+      try { detector = await mp.FaceLandmarker.createFromOptions(archivos, op('GPU')); }
+      catch (e) { detector = await mp.FaceLandmarker.createFromOptions(archivos, op('CPU')); }
+      ponerEstadoCara('buscando');
+      return detector;
+    })().catch(e => { console.warn('[Retoque]', e); cargaCara = null; ponerEstadoCara('error'); });
+    return cargaCara;
+  }
+  function ponerEstadoCara(e) {
+    if (e === estadoCara) return;
+    estadoCara = e;
+    const t = { cargando: 'Preparando el retoque… (la primera vez descarga unos 4 MB)', buscando: 'Buscando tu cara… mírate en la cámara',
+      vista: '✓ Cara detectada', error: 'No se pudo preparar el retoque. Revisa la conexión y vuelve a intentarlo.' }[e] || '';
+    document.querySelectorAll('.fx-estado').forEach(x => { x.textContent = t; x.dataset.e = e; });
+  }
+  // contornos de la malla de la cara
+  const LAB_EXT = [61, 146, 91, 181, 84, 17, 314, 405, 321, 375, 291, 409, 270, 269, 267, 0, 37, 39, 40, 185];
+  const LAB_INT = [78, 95, 88, 178, 87, 14, 317, 402, 318, 324, 308, 415, 310, 311, 312, 13, 82, 81, 80, 191];
+  const OJO_A = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246];
+  const OJO_B = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
+  const PARPADO_A = [33, 246, 161, 160, 159, 158, 157, 173, 133], CEJA_A = [55, 65, 52, 53, 46];
+  const PARPADO_B = [263, 466, 388, 387, 386, 385, 384, 398, 362], CEJA_B = [285, 295, 282, 283, 276];
+
+  function crearSeguidor() {
+    const m1 = document.createElement('canvas'), m2 = document.createElement('canvas');
+    let pts = null, visto = 0, ultimo = 0, ultimoTs = 0, version = 0, cada = 45;
+    // Máscaras de la cara: m1 = labios (R), boca por dentro (G), ojos (B);
+    // m2 = rubor (R), sombra de ojos (G), delineado (B)
+    function mascaras(w, h) {
+      const W = 384, H = Math.max(2, Math.round(W * h / w));
+      const g1 = m1.getContext('2d'), g2 = m2.getContext('2d');
+      [[m1, g1], [m2, g2]].forEach(([c, g]) => {
+        if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+        g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+        g.globalCompositeOperation = 'lighter';
+      });
+      const pt = i => [pts[i][0] * W, pts[i][1] * H];
+      const ancho = Math.hypot(pt(234)[0] - pt(454)[0], pt(234)[1] - pt(454)[1]);
+      const medio = idx => idx.reduce((s, i) => [s[0] + pt(i)[0] / idx.length, s[1] + pt(i)[1] / idx.length], [0, 0]);
+      const poli = (g, puntos, color, blur) => {
+        g.filter = 'blur(' + Math.max(.5, blur) + 'px)'; g.fillStyle = color; g.beginPath();
+        puntos.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill();
+      };
+      poli(g1, LAB_EXT.map(pt), '#f00', ancho * .012);
+      poli(g1, LAB_INT.map(pt), '#0f0', ancho * .008);
+      poli(g1, OJO_A.map(pt), '#00f', ancho * .012);
+      poli(g1, OJO_B.map(pt), '#00f', ancho * .012);
+      g2.filter = 'blur(' + ancho * .07 + 'px)'; g2.fillStyle = '#f00';
+      [50, 280].forEach(i => { const q = pt(i); g2.beginPath(); g2.arc(q[0], q[1] - ancho * .02, ancho * .11, 0, 7); g2.fill(); });
+      [[PARPADO_A, CEJA_A, OJO_A], [PARPADO_B, CEJA_B, OJO_B]].forEach(([par, ceja, ojo]) => {
+        const c = medio(ojo);
+        const arriba = ceja.map(i => { const q = pt(i); return [q[0] + (c[0] - q[0]) * .4, q[1] + (c[1] - q[1]) * .4]; });
+        poli(g2, par.map(pt).concat(arriba.reverse()), '#0f0', ancho * .02);
+        // delineado sobre el párpado, con una pequeña cola hacia afuera
+        const ext = pt(par[0]), int = pt(par[par.length - 1]);
+        const cola = [ext[0] + (ext[0] - int[0]) * .18, ext[1] + (ext[1] - int[1]) * .18 - ancho * .025];
+        g2.filter = 'blur(' + Math.max(.4, ancho * .004) + 'px)'; g2.strokeStyle = '#00f'; g2.lineWidth = Math.max(1.2, ancho * .014);
+        g2.lineCap = 'round'; g2.lineJoin = 'round'; g2.beginPath(); g2.moveTo(cola[0], cola[1]);
+        par.forEach(i => { const q = pt(i); g2.lineTo(q[0], q[1]); }); g2.stroke();
+      });
+      version++;
+    }
+    // Deformaciones: mandíbula baja hacia adentro y barbilla un poco arriba (rostro en V); lupa en los ojos
+    function geometria(w, h, aj) {
+      const asp = w / h, P = i => pts[i];
+      const dist = (a, b) => Math.hypot((a[0] - b[0]) * asp, a[1] - b[1]);
+      const ancho = dist(P(234), P(454)), nariz = P(1);
+      const wp = new Float32Array(40), wd = new Float32Array(20);
+      let n = 0;
+      const mover = (q, dx, dy, r) => { wp.set([q[0], q[1], r, 0], n * 4); wd.set([dx, dy], n * 2); n++; };
+      if (aj.afinar > 0) {
+        // rostro en V: solo mandíbula baja y barbilla, con radio corto para no deformar aretes ni collares
+        [150, 176, 148, 379, 400, 377].forEach(i => { const q = P(i); mover(q, (nariz[0] - q[0]) * .12 * aj.afinar, (nariz[1] - q[1]) * .02 * aj.afinar, ancho * .13); });
+        const m = P(152); mover(m, 0, (nariz[1] - m[1]) * .05 * aj.afinar, ancho * .16);
+      }
+      const ojo = new Float32Array(8);
+      [[33, 133, 159, 145], [362, 263, 386, 374]].forEach(([a, b, s, i], j) => {
+        ojo.set([(P(a)[0] + P(b)[0]) / 2, (P(s)[1] + P(i)[1]) / 2, dist(P(a), P(b)) * 1.1, .16 * aj.ojos], j * 4);
+      });
+      return { wp, wd, ojo };
+    }
+    return {
+      analizar(v, w, h, aj) {
+        const ahora = performance.now();
+        if (detector && ahora - ultimo > cada) {
+          ultimo = ahora;
+          let r = null;
+          const t0 = performance.now();
+          try { ultimoTs = Math.max(Math.round(ahora), ultimoTs + 1); r = detector.detectForVideo(v, ultimoTs); } catch (e) {}
+          cada = Math.min(140, Math.max(45, (performance.now() - t0) * 2));   // en teléfonos lentos detecta menos seguido
+          const lm = r && r.faceLandmarks && r.faceLandmarks[0];
+          if (lm) {
+            if (!pts || ahora - visto > 500) pts = lm.map(q => [q.x, q.y]);
+            else lm.forEach((q, i) => { pts[i][0] += (q.x - pts[i][0]) * .6; pts[i][1] += (q.y - pts[i][1]) * .6; });
+            visto = ahora;
+            mascaras(w, h);
+          }
+        }
+        if (!detector) return null;
+        if (!pts || ahora - visto > 500) { ponerEstadoCara('buscando'); return null; }
+        ponerEstadoCara('vista');
+        return { ...geometria(w, h, aj), m1, m2, version, aj };
+      },
+    };
+  }
+
+  function crearMotor() {
+    const c = document.createElement('canvas');
+    if (!c.captureStream) return null;
+    const r = crearRender(c);
+    if (!r) return null;
     // video oculto con la cámara cruda (iPhone necesita que esté en la página)
     const v = document.createElement('video');
     v.muted = true; v.playsInline = true; v.setAttribute('playsinline', '');
     v.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:0;pointer-events:none';
     document.body.appendChild(v);
     const pista = c.captureStream(24).getVideoTracks()[0];
-    let params = {}, vivo = true;
-
+    const seguidor = crearSeguidor();
+    let params = {}, cara = null, vivo = true;
     function cuadro() {
       if (!vivo) return;
       if (v.readyState >= 2 && v.videoWidth) {
         const k = Math.min(1, 1280 / Math.max(v.videoWidth, v.videoHeight));
         const w = Math.round(v.videoWidth * k), h = Math.round(v.videoHeight * k);
-        if (c.width !== w || c.height !== h) { c.width = w; c.height = h; gl.viewport(0, 0, w, h); }
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v);
-        gl.uniform2f(u.px, 1 / w, 1 / h);
-        const d = { br: 1, co: 1, sa: 1, ca: 0, se: 0, be: 0, ro: 0, lu: 0, gw: 0, ...params };
-        Object.keys(d).forEach(k2 => gl.uniform1f(u[k2], d[k2]));
-        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        r.dibujar(v, w, h, params, cara ? seguidor.analizar(v, w, h, cara) : null);
       }
       if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(cuadro); else requestAnimationFrame(cuadro);
     }
     return {
       pista,
       fuente(t) { if (!v.srcObject || v.srcObject.getVideoTracks()[0] !== t) { v.srcObject = new MediaStream([t]); v.play().catch(() => {}); } },
-      ajustar(p) { params = p || {}; },
+      ajustar(p, cr) { params = p || {}; cara = cr || null; if (cara) cargarCara(); },
       arrancar() { cuadro(); },
       parar() { vivo = false; pista.stop(); v.srcObject = null; v.remove(); },
     };
   }
 
-  // Lo que se envía: la cámara tal cual, o pasada por el filtro
+  // Lo que se envía: la cámara tal cual, o pasada por los efectos
   function salida() {
-    const f = FILTROS.find(x => x.id === filtro);
-    if (!f || !f.p) { if (motor) { motor.parar(); motor = null; } return cruda; }
+    const p = paramsFiltro(), cr = paramsCara();
+    if (!p && !cr) { if (motor) { motor.parar(); motor = null; } return cruda; }
     if (!motor) {
       motor = crearMotor();
-      if (!motor) { filtro = 'normal'; aviso('Este teléfono no permite filtros', 3000); return cruda; }
-      motor.fuente(cruda.getVideoTracks()[0]); motor.ajustar(f.p); motor.arrancar();
-    } else { motor.fuente(cruda.getVideoTracks()[0]); motor.ajustar(f.p); }
+      if (!motor) { aviso('Este teléfono no permite filtros', 3000); return cruda; }
+      motor.fuente(cruda.getVideoTracks()[0]); motor.ajustar(p, cr); motor.arrancar();
+    } else { motor.fuente(cruda.getVideoTracks()[0]); motor.ajustar(p, cr); }
     return new MediaStream([motor.pista, ...cruda.getAudioTracks()]);
   }
   function usarCamara(nueva) {
@@ -588,20 +838,104 @@
     ponerFlujo(salida());
     if (vieja && vieja !== nueva) vieja.getTracks().forEach(t => t.stop());
   }
+  // Aplica los cambios: solo rehace la transmisión si hay que encender o apagar el motor
+  function aplicarAjustes() {
+    guardarAjustes();
+    const necesita = !!(paramsFiltro() || paramsCara());
+    if (cruda && necesita !== !!motor) ponerFlujo(salida());
+    else if (motor) motor.ajustar(paramsFiltro(), paramsCara());
+    if (!paramsCara()) ponerEstadoCara(''); else if (!detector) cargarCara();
+    $('btnFiltros').classList.toggle('activo', necesita);
+  }
   function elegirFiltro(id) {
     filtro = id;
     try { localStorage.setItem('pm_envivo_filtro', id); } catch (e) {}
-    if (cruda) ponerFlujo(salida());
+    aplicarAjustes();
     pintarFiltros();
   }
+
+  // ── Pantalla de efectos: Filtros (con miniaturas) · Retoque · Maquillaje ──
+  let pestana = 'filtros';
+  const barra = (clave, nombre, valor) => `<div class="fx-fila"><label>${nombre}</label>
+    <input type="range" min="0" max="100" step="1" value="${valor}" data-aj="${clave}"><output>${valor}</output></div>`;
   function pintarFiltros() {
-    $('filtrosLista').innerHTML = FILTROS.map(f => `<button type="button" class="filtro${f.id === filtro ? ' on' : ''}" data-f="${f.id}"><span style="background:${f.fondo}">${f.ico}</span>${f.nombre}</button>`).join('');
-    $('btnFiltros').classList.toggle('activo', filtro !== 'normal');
+    $('filtrosLista').innerHTML = FILTROS.map(f => `<button type="button" class="filtro${f.id === filtro ? ' on' : ''}" data-f="${f.id}">
+      <span style="background:${f.fondo}"><em>${f.ico}</em><canvas data-f="${f.id}" width="116" height="116"></canvas></span>${f.nombre}</button>`).join('');
+    const f = FILTROS.find(x => x.id === filtro);
+    $('intFila').hidden = !(f && f.p);
+    if (f && f.p) { const v = AJ.int[filtro] ?? 100; $('intensidad').value = v; $('intVal').textContent = v; }
+    $('btnFiltros').classList.toggle('activo', !!(paramsFiltro() || paramsCara()));
+    pintarMiniaturas();
   }
-  $('btnFiltros').onclick = () => { pintarFiltros(); $('filtros').classList.toggle('on'); };
+  function pintarCara() {
+    $('retoqueLista').innerHTML = RETOQUE.map(([k, n]) => barra('ret.' + k, n, AJ.ret[k] || 0)).join('');
+    $('maqLista').innerHTML = MAQUILLAJE.map(([k, n]) => barra('maq.' + k, n, AJ.maq[k] || 0) + (TONOS[k]
+      ? `<div class="fx-tonos" data-tono="${k}">${TONOS[k].map(([tn, col], i) => `<button type="button" class="${(AJ.tono[k] || 0) === i ? 'on' : ''}" data-i="${i}" title="${tn}" style="background:${col}"></button>`).join('')}</div>`
+      : '')).join('');
+  }
+  function mostrarPestana(p) {
+    pestana = p;
+    document.querySelectorAll('.fx-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === p));
+    document.querySelectorAll('.fx-pane').forEach(x => x.classList.toggle('on', x.dataset.pane === p));
+    if (p === 'filtros') pintarMiniaturas(); else pintarCara();
+  }
+
+  // Miniaturas: cada filtro aplicado a tu propia imagen (se actualizan mientras la pantalla está abierta)
+  let miniRender = null, miniVideo = null, miniTimer = 0;
+  function pintarMiniaturas() {
+    if (!cruda || !$('filtros').classList.contains('on') || pestana !== 'filtros') return;
+    const t = cruda.getVideoTracks()[0];
+    if (!t) return;
+    if (!miniVideo) {
+      miniVideo = document.createElement('video');
+      miniVideo.muted = true; miniVideo.playsInline = true; miniVideo.setAttribute('playsinline', '');
+      miniVideo.style.cssText = 'position:fixed;left:-10px;top:-10px;width:1px;height:1px;opacity:0;pointer-events:none';
+      document.body.appendChild(miniVideo);
+    }
+    if (!miniVideo.srcObject || miniVideo.srcObject.getVideoTracks()[0] !== t) { miniVideo.srcObject = new MediaStream([t]); miniVideo.play().catch(() => {}); }
+    if (miniVideo.readyState < 2 || !miniVideo.videoWidth) { clearTimeout(miniTimer); miniTimer = setTimeout(pintarMiniaturas, 300); return; }
+    if (!miniRender) { miniRender = crearRender(document.createElement('canvas')); if (!miniRender) return; }
+    const vw = miniVideo.videoWidth, vh = miniVideo.videoHeight, k = 150 / Math.min(vw, vh);
+    const w = Math.round(vw * k), h = Math.round(vh * k), lado = Math.min(w, h);
+    $('filtrosLista').classList.toggle('espejo', camara === 'user' && !simulada);
+    document.querySelectorAll('#filtrosLista canvas[data-f]').forEach(cv => {
+      const f = FILTROS.find(x => x.id === cv.dataset.f);
+      miniRender.dibujar(miniVideo, w, h, f.p || {}, null);
+      cv.getContext('2d').drawImage(miniRender.canvas, (w - lado) / 2, (h - lado) / 2, lado, lado, 0, 0, cv.width, cv.height);
+      cv.parentNode.classList.add('foto');
+    });
+    clearTimeout(miniTimer); miniTimer = setTimeout(pintarMiniaturas, 1500);
+  }
+
+  $('btnFiltros').onclick = () => {
+    const abrir = !$('filtros').classList.contains('on');
+    $('filtros').classList.toggle('on', abrir);
+    if (abrir) { pintarFiltros(); mostrarPestana(pestana); }
+  };
   $('filtrosCerrar').onclick = () => $('filtros').classList.remove('on');
-  $('filtrosLista').onclick = e => { const b = e.target.closest('[data-f]'); if (b) elegirFiltro(b.dataset.f); };
+  $('filtrosLista').onclick = e => { const b = e.target.closest('button[data-f]'); if (b) elegirFiltro(b.dataset.f); };
+  document.querySelector('.fx-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) mostrarPestana(b.dataset.tab); };
+  $('filtros').addEventListener('input', e => {
+    const r = e.target.closest('input[type=range]');
+    if (!r) return;
+    const v = Number(r.value);
+    if (r.id === 'intensidad') { AJ.int[filtro] = v; $('intVal').textContent = v; }
+    else { const [g, k] = r.dataset.aj.split('.'); AJ[g][k] = v; r.nextElementSibling.textContent = v; }
+    aplicarAjustes();
+  });
+  $('filtros').addEventListener('click', e => {
+    const tono = e.target.closest('.fx-tonos button');
+    if (tono) {
+      const k = tono.parentNode.dataset.tono;
+      AJ.tono[k] = Number(tono.dataset.i);
+      if (!(AJ.maq[k] > 0)) AJ.maq[k] = 60;     // al elegir un tono, se enciende
+      pintarCara(); aplicarAjustes(); return;
+    }
+    const q = e.target.closest('[data-quitar]');
+    if (q) { AJ[q.dataset.quitar] = {}; pintarCara(); aplicarAjustes(); }
+  });
   pintarFiltros();
+  if (paramsCara()) $('btnFiltros').classList.add('activo');
 
   function ponerFlujo(nuevo) {
     const anterior = flujo;
