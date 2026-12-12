@@ -123,6 +123,8 @@
   .con-fila i { width: 9px; height: 9px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
   .con-fila.conectando { opacity: .55; }
   .con-fila.conectando i { background: #f0c46e; box-shadow: none; }
+  #looksLista { display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 8px; scrollbar-width: none; }
+  .fx-ayuda { margin: 0 16px 6px; font-size: 11.5px; opacity: .65; line-height: 1.5; }
   #filtrosLista { display: flex; gap: 12px; overflow-x: auto; padding: 4px 16px 8px; scrollbar-width: none; }
   .filtro { flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; border: none; background: none; color: #fff; font-family: inherit; font-size: 11.5px; cursor: pointer; }
   .filtro span { width: 58px; height: 58px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 24px; border: 2px solid transparent; }
@@ -256,8 +258,13 @@
 
   <div id="filtros">
     <div class="hoja-cab"><b>Efectos de cámara</b><button type="button" id="filtrosCerrar">×</button></div>
-    <div class="fx-tabs"><button type="button" data-tab="filtros" class="on">Filtros</button><button type="button" data-tab="retoque">Retoque</button><button type="button" data-tab="maquillaje">Maquillaje</button></div>
-    <div class="fx-pane on" data-pane="filtros">
+    <div class="fx-tabs"><button type="button" data-tab="looks" class="on">Looks</button><button type="button" data-tab="filtros">Filtros</button><button type="button" data-tab="retoque">Retoque</button><button type="button" data-tab="maquillaje">Maquillaje</button></div>
+    <div class="fx-pane on" data-pane="looks">
+      <div class="fx-estado"></div>
+      <div id="looksLista"></div>
+      <p class="fx-ayuda">Un toque combina filtro, retoque y maquillaje. Después puedes ajustar cada barra en las otras pestañas.</p>
+    </div>
+    <div class="fx-pane" data-pane="filtros">
       <div id="filtrosLista"></div>
       <div class="fx-fila" id="intFila"><label>Intensidad</label><input type="range" min="0" max="100" step="1" id="intensidad"><output id="intVal">100</output></div>
     </div>
@@ -519,8 +526,22 @@
     { id: 'vintage', nombre: 'Vintage',  ico: '📷', fondo: 'linear-gradient(135deg,#a47148,#e6c79c)', p: { se: .55, co: 1.08, br: .97 } },
     { id: 'byn',     nombre: 'B/N',      ico: '🖤', fondo: 'linear-gradient(135deg,#111,#ddd)', p: { sa: 0, co: 1.15 } },
   ];
-  const RETOQUE = [['afinar', 'Afinar rostro'], ['ojos', 'Ojos grandes'], ['mirada', 'Iluminar mirada'], ['dientes', 'Dientes blancos']];
-  const MAQUILLAJE = [['labial', 'Labial'], ['rubor', 'Rubor'], ['sombra', 'Sombra de ojos'], ['delineado', 'Delineado']];
+  const RETOQUE = [['luz', 'Luz de aro'], ['tono', 'Tono parejo'], ['afinar', 'Afinar rostro'], ['ojos', 'Ojos grandes'], ['mirada', 'Iluminar mirada'], ['dientes', 'Dientes blancos']];
+  const MAQUILLAJE = [['labial', 'Labial'], ['rubor', 'Rubor'], ['sombra', 'Sombra de ojos'], ['delineado', 'Delineado'], ['pestanas', 'Pestañas'], ['iluminador', 'Iluminador'], ['contorno', 'Contorno']];
+  // Looks de un toque: combinan filtro, retoque y maquillaje (como los efectos populares de TikTok)
+  const LOOKS = [
+    { id: 'natural', nombre: 'Natural', ico: '🌿', fondo: 'linear-gradient(135deg,#f3d9c4,#e2ad92)', f: 'belleza', i: 60,
+      ret: { luz: 35, tono: 45, mirada: 40, dientes: 30 }, maq: { labial: 30, rubor: 25, iluminador: 25 }, tono: { labial: 0, rubor: 1 } },
+    { id: 'fresca', nombre: 'Fresca', ico: '🌷', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', f: 'joven', i: 80,
+      ret: { luz: 60, tono: 70, ojos: 25, mirada: 50, dientes: 40 }, maq: { labial: 40, rubor: 50, iluminador: 40, pestanas: 40 }, tono: { labial: 1, rubor: 0 } },
+    { id: 'glam', nombre: 'Glam', ico: '💋', fondo: 'linear-gradient(135deg,#b0142c,#f0d880)', f: 'glow', i: 70,
+      ret: { luz: 50, tono: 60, afinar: 40, ojos: 30, mirada: 60, dientes: 50 },
+      maq: { labial: 75, rubor: 45, sombra: 55, delineado: 70, pestanas: 70, iluminador: 55, contorno: 45 }, tono: { labial: 2, rubor: 0, sombra: 0 } },
+    { id: 'noche', nombre: 'Noche', ico: '🌙', fondo: 'linear-gradient(135deg,#2b1630,#6b1230)', f: 'dorado', i: 60,
+      ret: { luz: 25, tono: 50, afinar: 30, ojos: 20, mirada: 50 },
+      maq: { labial: 80, rubor: 20, sombra: 70, delineado: 85, pestanas: 80, iluminador: 35, contorno: 50 }, tono: { labial: 3, rubor: 2, sombra: 3 } },
+    { id: 'nada', nombre: 'Sin efectos', ico: '⭕', fondo: '#333', f: 'normal', ret: {}, maq: {}, tono: {} },
+  ];
   const TONOS = {
     labial: [['Nude', '#b0645a'], ['Rosa', '#d45a78'], ['Rojo', '#b0142c'], ['Vino', '#6b1230'], ['Coral', '#e0624a']],
     rubor:  [['Rosa', '#f07f98'], ['Durazno', '#f5a07a'], ['Coral', '#ee6f5f']],
@@ -530,7 +551,7 @@
   let filtro = (() => { try { return localStorage.getItem('pm_envivo_filtro') || 'normal'; } catch (e) { return 'normal'; } })();
   // intensidad de cada filtro, retoque, maquillaje y tonos elegidos (se recuerdan en este equipo)
   const AJ = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem('pm_envivo_ajustes') || '{}') || {}; } catch (e) {}
-    return { int: a.int || {}, ret: a.ret || {}, maq: a.maq || {}, tono: a.tono || {} }; })();
+    return { int: a.int || {}, ret: a.ret || {}, maq: a.maq || {}, tono: a.tono || {}, look: a.look || '' }; })();
   const guardarAjustes = () => { try { localStorage.setItem('pm_envivo_ajustes', JSON.stringify(AJ)); } catch (e) {} };
   const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
@@ -547,15 +568,16 @@
     const tono = k => hexRGB((TONOS[k][AJ.tono[k] || 0] || TONOS[k][0])[1]);
     const c = { afinar: v('afinar'), ojos: v('ojos'), mirada: v('mirada'), dientes: v('dientes'),
       labial: v('labial'), rubor: v('rubor'), sombra: v('sombra'), delineado: v('delineado'),
+      luz: v('luz'), tono: v('tono'), pestanas: v('pestanas'), iluminador: v('iluminador'), contorno: v('contorno'),
       cLab: tono('labial'), cRub: tono('rubor'), cSom: tono('sombra') };
     return Object.keys(c).some(k => typeof c[k] === 'number' && c[k] > 0) ? c : null;
   }
 
   // ── Dibujo en WebGL (lo usan la transmisión y las miniaturas) ──
   const FRAG = `precision mediump float;varying vec2 uv;
-    uniform sampler2D t,m1,m2;uniform vec2 px;uniform float asp;
+    uniform sampler2D t,m1,m2,m3,m4;uniform vec2 px;uniform float asp;
     uniform float br,co,sa,ca,se,be,ro,lu,gw;
-    uniform float cara,mir,die,lab,rub,som,del;
+    uniform float cara,mir,die,lab,rub,som,del,luz,ton,pes,ilu,con;
     uniform vec3 cLab,cRub,cSom;
     uniform vec4 wp[10];uniform vec2 wd[10];uniform vec4 ojo[2];
     vec2 deformar(vec2 q){
@@ -570,21 +592,23 @@
       }
       return p;
     }
+    vec3 suave(vec3 a,vec3 b){return mix(2.*a*b+a*a*(1.-2.*b),sqrt(a)*(2.*b-1.)+2.*a*(1.-b),step(.5,b));}
     void main(){
       vec2 q=cara>.5?deformar(uv):uv;
-      vec3 c=texture2D(t,q).rgb;
-      vec3 k1=vec3(0.),k2=vec3(0.);
-      if(cara>.5){k1=texture2D(m1,q).rgb;k2=texture2D(m2,q).rgb;}
+      vec3 c=texture2D(t,q).rgb,c0=c;
+      vec3 k1=vec3(0.),k2=vec3(0.),k3=vec3(0.),k4=vec3(0.);
+      if(cara>.5){k1=texture2D(m1,q).rgb;k2=texture2D(m2,q).rgb;k3=texture2D(m3,q).rgb;k4=texture2D(m4,q).rgb;}
       float labio=clamp(k1.r-k1.g,0.,1.);
-      if(be>0.||gw>0.||mir*cara>0.){
+      vec3 s=c,g=c;float pc=0.;
+      if(be>0.||gw>0.||cara>.5){
         vec2 a2=vec2(px.x/px.y,1.);
-        vec3 s=c,g=c;float ws=1.;
+        float ws=1.;
         for(int i=0;i<12;i++){
           float a=float(i)*.5236;
           vec2 o=vec2(cos(a),sin(a))*a2;
           vec3 n1=texture2D(t,q+o*.006).rgb;
           vec3 n2=texture2D(t,q+vec2(o.x*.866-o.y*.5,o.x*.5+o.y*.866)*.014).rgb;
-          vec3 d1=n1-c,d2=n2-c;
+          vec3 d1=n1-c0,d2=n2-c0;
           float w1=exp(-dot(d1,d1)*40.),w2=exp(-dot(d2,d2)*40.);
           s+=n1*w1+n2*w2;ws+=w1+w2;g+=n1+n2;
         }
@@ -592,19 +616,31 @@
         float Y=dot(c,vec3(.299,.587,.114));
         float cb=(c.b-Y)*.564+.5,cr=(c.r-Y)*.713+.5;
         float piel=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.12,.25,Y);
+        pc=piel;
+        if(cara>.5)piel*=mix(.35,1.,k3.r);
         piel*=(1.-k1.b)*(1.-.7*labio);
-        c=mix(c,s,clamp(be*mix(.15,1.,piel),0.,1.));
+        float fuerza=clamp(be*mix(.15,1.,piel)+ton*piel*.4,0.,1.);
+        c=mix(c,s,fuerza);
+        c+=(c0-s)*.12*fuerza;
         c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y)*.22;
+        float rojo=max(0.,c.r-(c.g+c.b)*.5-.16);c.r-=rojo*ton*piel*.6;
         c=mix(c,1.-(1.-c)*(1.-g*.55),gw);
         c+=((c-g)*1.3+vec3(.05))*mir*k1.b;
       }
       if(cara>.5){
         float Y=dot(c,vec3(.299,.587,.114));
+        c+=vec3(1.,.97,.92)*luz*k3.r*pc*(.08+.22*(1.-Y));
+        c=mix(c,vec3(1.),k4.r*max(luz,mir)*.9);
         c=mix(c,vec3(min(1.,Y*1.12+.05))*vec3(.98,1.,1.03),k1.g*die*smoothstep(.2,.45,Y)*.8);
-        c=mix(c,cLab*(.3+1.3*Y),labio*lab*.7);
-        c=mix(c,c*cRub*1.3,k2.r*rub*.55);
+        float Ys=dot(s,vec3(.299,.587,.114));
+        vec3 tinte=cLab*(.3+1.3*Ys)+(c0-s)*.9+vec3(max(0.,Y-Ys)*1.2);
+        c=mix(c,clamp(tinte,0.,1.),labio*lab*.75);
+        c=mix(c,suave(clamp(c,0.,1.),cRub),k2.r*rub*pc*.85);
         c=mix(c,c*cSom*1.45,k2.g*som*.6);
+        c=mix(c,c*vec3(.8,.68,.62),k3.b*con*pc*.6);
+        c=1.-(1.-c)*(1.-vec3(1.,.95,.86)*k3.g*ilu*pc*.4);
         c=mix(c,c*.15,k2.b*del*.9);
+        c=mix(c,c*.08,k4.g*pes*.9);
       }
       c=(c-.5)*co+.5;c*=br;
       float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sa);
@@ -612,9 +648,13 @@
       vec3 sp=vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131)));
       gl_FragColor=vec4(clamp(mix(c,sp,se),0.,1.),1.);
     }`;
-  // En el sombreador: deformar() afina el contorno de la cara y hace de lupa suave
-  // sobre los ojos; el filtro bilateral suaviza solo la piel; luego dientes, labial,
-  // rubor, sombra y delineado se pintan con las máscaras m1 / m2 de la cara.
+  // En el sombreador: deformar() afina la mandíbula y hace de lupa suave sobre los ojos;
+  // el filtro bilateral suaviza solo la piel (dejando un poco de textura para que se vea
+  // natural) y «tono parejo» baja las rojeces; la luz de aro ilumina la cara y pone un
+  // brillo en los ojos; el labial conserva la textura y el brillo del labio; rubor con
+  // mezcla suave; sombra, contorno, iluminador, delineado y pestañas usan las máscaras
+  // m1–m4 que se redibujan sobre los 478 puntos de la cara (siguen cada gesto).
+  // Rubor, contorno, iluminador y luz de aro solo tocan pixeles color piel: el oro de las joyas no se tiñe.
   function crearRender(c) {
     const gl = c.getContext('webgl', { premultipliedAlpha: false, antialias: false });
     if (!gl) return null;
@@ -631,7 +671,7 @@
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     const loc = gl.getAttribLocation(prog, 'p');
     gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    const texturas = [0, 1, 2].map(i => {
+    const texturas = [0, 1, 2, 3, 4].map(i => {
       const tx = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, tx);
       [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T].forEach(k => gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE));
@@ -640,9 +680,9 @@
       return tx;
     });
     const u = {};
-    ['t', 'm1', 'm2', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del',
+    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con',
       'cLab', 'cRub', 'cSom', 'wp', 'wd', 'ojo'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
-    gl.uniform1i(u.t, 0); gl.uniform1i(u.m1, 1); gl.uniform1i(u.m2, 2);
+    gl.uniform1i(u.t, 0); gl.uniform1i(u.m1, 1); gl.uniform1i(u.m2, 2); gl.uniform1i(u.m3, 3); gl.uniform1i(u.m4, 4);
     let versionMascara = -1;
     return {
       canvas: c,
@@ -658,16 +698,19 @@
         if (d) {
           if (d.version !== versionMascara) {
             versionMascara = d.version;
-            gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texturas[1]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, d.m1);
-            gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, texturas[2]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, d.m2);
+            [d.m1, d.m2, d.m3, d.m4].forEach((m, i) => {
+              gl.activeTexture(gl.TEXTURE1 + i); gl.bindTexture(gl.TEXTURE_2D, texturas[i + 1]);
+              gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, m);
+            });
           }
           const a = d.aj;
           gl.uniform1f(u.mir, a.mirada); gl.uniform1f(u.die, a.dientes); gl.uniform1f(u.lab, a.labial);
           gl.uniform1f(u.rub, a.rubor); gl.uniform1f(u.som, a.sombra); gl.uniform1f(u.del, a.delineado);
+          gl.uniform1f(u.luz, a.luz); gl.uniform1f(u.ton, a.tono); gl.uniform1f(u.pes, a.pestanas); gl.uniform1f(u.ilu, a.iluminador); gl.uniform1f(u.con, a.contorno);
           gl.uniform3fv(u.cLab, a.cLab); gl.uniform3fv(u.cRub, a.cRub); gl.uniform3fv(u.cSom, a.cSom);
           gl.uniform4fv(u.wp, d.wp); gl.uniform2fv(u.wd, d.wd); gl.uniform4fv(u.ojo, d.ojo);
         } else {
-          ['mir', 'die', 'lab', 'rub', 'som', 'del'].forEach(k => gl.uniform1f(u[k], 0));
+          ['mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con'].forEach(k => gl.uniform1f(u[k], 0));
         }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
@@ -706,16 +749,19 @@
   const OJO_B = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
   const PARPADO_A = [33, 246, 161, 160, 159, 158, 157, 173, 133], CEJA_A = [55, 65, 52, 53, 46];
   const PARPADO_B = [263, 466, 388, 387, 386, 385, 384, 398, 362], CEJA_B = [285, 295, 282, 283, 276];
+  const OVALO = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
 
   function crearSeguidor() {
-    const m1 = document.createElement('canvas'), m2 = document.createElement('canvas');
+    const m1 = document.createElement('canvas'), m2 = document.createElement('canvas'), m3 = document.createElement('canvas'), m4 = document.createElement('canvas');
     let pts = null, visto = 0, ultimo = 0, ultimoTs = 0, version = 0, cada = 45;
     // Máscaras de la cara: m1 = labios (R), boca por dentro (G), ojos (B);
-    // m2 = rubor (R), sombra de ojos (G), delineado (B)
+    // m2 = rubor (R), sombra de ojos (G), delineado (B);
+    // m3 = óvalo de la cara (R, luz de aro y piel), iluminador (G), contorno (B);
+    // m4 = brillo en los ojos (R), pestañas (G)
     function mascaras(w, h) {
-      const W = 384, H = Math.max(2, Math.round(W * h / w));
-      const g1 = m1.getContext('2d'), g2 = m2.getContext('2d');
-      [[m1, g1], [m2, g2]].forEach(([c, g]) => {
+      const W = 512, H = Math.max(2, Math.round(W * h / w));
+      const g1 = m1.getContext('2d'), g2 = m2.getContext('2d'), g3 = m3.getContext('2d'), g4 = m4.getContext('2d');
+      [[m1, g1], [m2, g2], [m3, g3], [m4, g4]].forEach(([c, g]) => {
         if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
         g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
         g.globalCompositeOperation = 'lighter';
@@ -743,7 +789,47 @@
         g2.filter = 'blur(' + Math.max(.4, ancho * .004) + 'px)'; g2.strokeStyle = '#00f'; g2.lineWidth = Math.max(1.2, ancho * .014);
         g2.lineCap = 'round'; g2.lineJoin = 'round'; g2.beginPath(); g2.moveTo(cola[0], cola[1]);
         par.forEach(i => { const q = pt(i); g2.lineTo(q[0], q[1]); }); g2.stroke();
+        // pestañas: trazos cortos desde el párpado hacia arriba y afuera (más largas hacia la esquina de afuera)
+        const anchoOjo = Math.hypot(ext[0] - int[0], ext[1] - int[1]);
+        g4.filter = 'blur(.4px)'; g4.strokeStyle = '#0f0'; g4.lineWidth = Math.max(1, ancho * .006); g4.lineCap = 'round';
+        par.slice(0, -2).forEach((i, k, lista) => {
+          const q = pt(i), t = k / lista.length;
+          let dx = q[0] - c[0], dy = q[1] - c[1]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy = dy / n - 1.2;
+          const m = Math.hypot(dx, dy) || 1, largo = anchoOjo * (.24 - .1 * t);
+          g4.beginPath(); g4.moveTo(q[0], q[1]); g4.lineTo(q[0] + dx / m * largo, q[1] + dy / m * largo); g4.stroke();
+        });
       });
+      const linea = (g, puntos, grosor, blur, color) => {
+        g.filter = 'blur(' + Math.max(.5, blur) + 'px)'; g.strokeStyle = color; g.lineWidth = Math.max(1, grosor);
+        g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
+        puntos.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
+      };
+      const entre = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      // óvalo de la cara (suave)
+      poli(g3, OVALO.map(pt), '#f00', ancho * .05);
+      // iluminador: pómulos, puente de la nariz, arco del labio y barbilla
+      linea(g3, [116, 117, 118].map(pt), ancho * .06, ancho * .04, '#0f0');
+      linea(g3, [345, 346, 347].map(pt), ancho * .06, ancho * .04, '#0f0');
+      linea(g3, [168, 6, 197, 195].map(pt), ancho * .03, ancho * .025, '#0f0');
+      g3.filter = 'blur(' + ancho * .02 + 'px)'; g3.fillStyle = '#0f0';
+      [[0, .02, .025], [152, .06, .04]].forEach(([i, sube, rad]) => { const q = pt(i); g3.beginPath(); g3.arc(q[0], q[1] - ancho * sube, ancho * rad, 0, 7); g3.fill(); });
+      // contorno: bajo los pómulos, a los lados de la nariz y a lo largo de la mandíbula
+      [[234, 132, 61], [454, 361, 291]].forEach(([oreja, abajo, boca]) => {
+        const ini = entre(pt(oreja), pt(abajo), .5), fin = entre(ini, pt(boca), .45);
+        linea(g3, [ini, [fin[0], fin[1] + ancho * .02]], ancho * .06, ancho * .045, '#00f');
+      });
+      linea(g3, [172, 136, 150, 149, 176].map(pt), ancho * .045, ancho * .035, '#00f');
+      linea(g3, [397, 365, 379, 378, 400].map(pt), ancho * .045, ancho * .035, '#00f');
+      const o = ancho * .07, a1 = pt(168), b1 = pt(1);
+      [-1, 1].forEach(sg => linea(g3, [[a1[0] + sg * o, a1[1]], [b1[0] + sg * o * .8, b1[1] - ancho * .03]], ancho * .025, ancho * .02, '#00f'));
+      // brillo en los ojos (reflejo de la luz de aro en el iris)
+      if (pts.length >= 478) {
+        g4.filter = 'blur(.5px)'; g4.fillStyle = '#f00';
+        [[468, 469, 471], [473, 474, 476]].forEach(([cI, a, b]) => {
+          const q = pt(cI), rIris = Math.hypot(pt(a)[0] - pt(b)[0], pt(a)[1] - pt(b)[1]) / 2;
+          g4.beginPath(); g4.arc(q[0] - rIris * .25, q[1] - rIris * .3, Math.max(1, rIris * .3), 0, 7); g4.fill();
+        });
+      }
       version++;
     }
     // Deformaciones: mandíbula baja hacia adentro y barbilla un poco arriba (rostro en V); lupa en los ojos
@@ -785,7 +871,7 @@
         if (!detector) return null;
         if (!pts || ahora - visto > 500) { ponerEstadoCara('buscando'); return null; }
         ponerEstadoCara('vista');
-        return { ...geometria(w, h, aj), m1, m2, version, aj };
+        return { ...geometria(w, h, aj), m1, m2, m3, m4, version, aj };
       },
     };
   }
@@ -847,7 +933,23 @@
     if (!paramsCara()) ponerEstadoCara(''); else if (!detector) cargarCara();
     $('btnFiltros').classList.toggle('activo', necesita);
   }
+  function aplicarLook(id) {
+    const L = LOOKS.find(x => x.id === id);
+    if (!L) return;
+    filtro = L.f;
+    try { localStorage.setItem('pm_envivo_filtro', L.f); } catch (e) {}
+    if (L.i != null) AJ.int[L.f] = L.i;
+    AJ.ret = { ...L.ret }; AJ.maq = { ...L.maq }; AJ.tono = { ...AJ.tono, ...L.tono }; AJ.look = id === 'nada' ? '' : id;
+    aplicarAjustes();
+    pintarLooks(); pintarFiltros();
+    if (id !== 'nada') aviso('Look ' + L.nombre + ' ✨', 1500);
+  }
+  function pintarLooks() {
+    $('looksLista').innerHTML = LOOKS.map(L => `<button type="button" class="filtro${L.id === (AJ.look || '') || (!AJ.look && L.id === 'nada' && !paramsFiltro() && !paramsCara()) ? ' on' : ''}" data-look="${L.id}">
+      <span style="background:${L.fondo}"><em>${L.ico}</em></span>${L.nombre}</button>`).join('');
+  }
   function elegirFiltro(id) {
+    AJ.look = '';
     filtro = id;
     try { localStorage.setItem('pm_envivo_filtro', id); } catch (e) {}
     aplicarAjustes();
@@ -855,7 +957,7 @@
   }
 
   // ── Pantalla de efectos: Filtros (con miniaturas) · Retoque · Maquillaje ──
-  let pestana = 'filtros';
+  let pestana = 'looks';
   const barra = (clave, nombre, valor) => `<div class="fx-fila"><label>${nombre}</label>
     <input type="range" min="0" max="100" step="1" value="${valor}" data-aj="${clave}"><output>${valor}</output></div>`;
   function pintarFiltros() {
@@ -877,7 +979,7 @@
     pestana = p;
     document.querySelectorAll('.fx-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === p));
     document.querySelectorAll('.fx-pane').forEach(x => x.classList.toggle('on', x.dataset.pane === p));
-    if (p === 'filtros') pintarMiniaturas(); else pintarCara();
+    if (p === 'filtros') pintarMiniaturas(); else if (p === 'looks') pintarLooks(); else pintarCara();
   }
 
   // Miniaturas: cada filtro aplicado a tu propia imagen (se actualizan mientras la pantalla está abierta)
@@ -914,11 +1016,13 @@
   };
   $('filtrosCerrar').onclick = () => $('filtros').classList.remove('on');
   $('filtrosLista').onclick = e => { const b = e.target.closest('button[data-f]'); if (b) elegirFiltro(b.dataset.f); };
+  $('looksLista').onclick = e => { const b = e.target.closest('button[data-look]'); if (b) aplicarLook(b.dataset.look); };
   document.querySelector('.fx-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) mostrarPestana(b.dataset.tab); };
   $('filtros').addEventListener('input', e => {
     const r = e.target.closest('input[type=range]');
     if (!r) return;
     const v = Number(r.value);
+    AJ.look = '';
     if (r.id === 'intensidad') { AJ.int[filtro] = v; $('intVal').textContent = v; }
     else { const [g, k] = r.dataset.aj.split('.'); AJ[g][k] = v; r.nextElementSibling.textContent = v; }
     aplicarAjustes();
@@ -927,12 +1031,13 @@
     const tono = e.target.closest('.fx-tonos button');
     if (tono) {
       const k = tono.parentNode.dataset.tono;
+      AJ.look = '';
       AJ.tono[k] = Number(tono.dataset.i);
       if (!(AJ.maq[k] > 0)) AJ.maq[k] = 60;     // al elegir un tono, se enciende
       pintarCara(); aplicarAjustes(); return;
     }
     const q = e.target.closest('[data-quitar]');
-    if (q) { AJ[q.dataset.quitar] = {}; pintarCara(); aplicarAjustes(); }
+    if (q) { AJ.look = ''; AJ[q.dataset.quitar] = {}; pintarCara(); aplicarAjustes(); }
   });
   pintarFiltros();
   if (paramsCara()) $('btnFiltros').classList.add('activo');
