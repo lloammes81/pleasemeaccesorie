@@ -609,16 +609,16 @@
   const MAQUILLAJE = [['labial', 'Labial'], ['rubor', 'Rubor'], ['sombra', 'Sombra de ojos'], ['delineado', 'Delineado'], ['pestanas', 'Pestañas'], ['iluminador', 'Iluminador'], ['contorno', 'Contorno']];
   // Looks de un toque: combinan filtro, retoque y maquillaje (como los efectos populares de TikTok)
   const LOOKS = [
-    { id: 'natural', nombre: 'Natural', ico: '🌿', fondo: 'linear-gradient(135deg,#f3d9c4,#e2ad92)', f: 'belleza', i: 60,
-      ret: { luz: 35, tono: 45, mirada: 40, dientes: 30 }, maq: { labial: 30, rubor: 25, iluminador: 25 }, tono: { labial: 0, rubor: 1 } },
-    { id: 'fresca', nombre: 'Fresca', ico: '🌷', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', f: 'joven', i: 80,
-      ret: { luz: 60, tono: 70, ojos: 25, mirada: 50, dientes: 40 }, maq: { labial: 40, rubor: 50, iluminador: 40, pestanas: 40 }, tono: { labial: 1, rubor: 0 } },
-    { id: 'glam', nombre: 'Glam', ico: '💋', fondo: 'linear-gradient(135deg,#b0142c,#f0d880)', f: 'glow', i: 70,
-      ret: { luz: 50, tono: 60, afinar: 40, ojos: 30, mirada: 60, dientes: 50 },
-      maq: { labial: 75, rubor: 45, sombra: 55, delineado: 70, pestanas: 70, iluminador: 55, contorno: 45 }, tono: { labial: 2, rubor: 0, sombra: 0 } },
-    { id: 'noche', nombre: 'Noche', ico: '🌙', fondo: 'linear-gradient(135deg,#2b1630,#6b1230)', f: 'dorado', i: 60,
-      ret: { luz: 25, tono: 50, afinar: 30, ojos: 20, mirada: 50 },
-      maq: { labial: 80, rubor: 20, sombra: 70, delineado: 85, pestanas: 80, iluminador: 35, contorno: 50 }, tono: { labial: 3, rubor: 2, sombra: 3 } },
+    { id: 'natural', nombre: 'Natural', ico: '🌿', fondo: 'linear-gradient(135deg,#f3d9c4,#e2ad92)', f: 'belleza', i: 45,
+      ret: { luz: 30, tono: 35, mirada: 25, dientes: 20 }, maq: { labial: 20, rubor: 18, iluminador: 18 }, tono: { labial: 0, rubor: 1 } },
+    { id: 'fresca', nombre: 'Fresca', ico: '🌷', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', f: 'joven', i: 50,
+      ret: { luz: 40, tono: 45, ojos: 8, mirada: 30, dientes: 25 }, maq: { labial: 28, rubor: 30, iluminador: 25, pestanas: 25 }, tono: { labial: 1, rubor: 0 } },
+    { id: 'glam', nombre: 'Glam', ico: '💋', fondo: 'linear-gradient(135deg,#b0142c,#f0d880)', f: 'glow', i: 50,
+      ret: { luz: 35, tono: 45, afinar: 15, ojos: 10, mirada: 35, dientes: 30 },
+      maq: { labial: 55, rubor: 28, sombra: 35, delineado: 45, pestanas: 45, iluminador: 35, contorno: 28 }, tono: { labial: 2, rubor: 0, sombra: 0 } },
+    { id: 'noche', nombre: 'Noche', ico: '🌙', fondo: 'linear-gradient(135deg,#2b1630,#6b1230)', f: 'dorado', i: 45,
+      ret: { luz: 22, tono: 40, afinar: 12, ojos: 8, mirada: 30 },
+      maq: { labial: 55, rubor: 15, sombra: 45, delineado: 55, pestanas: 50, iluminador: 22, contorno: 30 }, tono: { labial: 3, rubor: 2, sombra: 3 } },
     { id: 'nada', nombre: 'Sin efectos', ico: '⭕', fondo: '#333', f: 'normal', ret: {}, maq: {}, tono: {} },
   ];
   const TONOS = {
@@ -712,7 +712,7 @@
         vec3 nb=(texture2D(t,q+vec2(px.x*1.5,0.)).rgb+texture2D(t,q-vec2(px.x*1.5,0.)).rgb
                 +texture2D(t,q+vec2(0.,px.y*1.5)).rgb+texture2D(t,q-vec2(0.,px.y*1.5)).rgb)*.25;
         c+=clamp((c0-nb)*nit*1.4*mix(1.,.25,piel),-.05,.05);
-        c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y0)*.2;
+        c+=c*lu*piel*max(0.,.62-Y0)*.45;            // aclara las sombras de la piel conservando su color (sin dejarla gris)
         float rojo=max(0.,c.r-(c.g+c.b)*.5-.16);c.r-=rojo*ton*piel*.6;
         // glow: resplandor que sale de las zonas claras, sin lavar toda la imagen
         vec3 halo=max(g-vec3(.45),0.)*1.6;
@@ -721,7 +721,7 @@
       }
       if(cara>.5){
         float Y=dot(c,vec3(.299,.587,.114));
-        c+=vec3(1.,.97,.92)*luz*k3.r*pc*(.08+.22*(1.-Y));
+        c+=(c*(.3+.5*(1.-Y))+vec3(.02,.015,.01))*luz*k3.r*pc*(1.-Y)*.55;   // luz de aro: ilumina sin agrisar la piel oscura
         c=mix(c,vec3(1.),k4.r*max(luz,mir)*.45);
         c=mix(c,min(mix(vec3(Y),c,.35)*1.07+vec3(.03,.035,.045),vec3(1.)),k1.g*die*smoothstep(.2,.45,Y)*.75);   // blanquea sin dejar los dientes grises
         float Ys=dot(s,vec3(.299,.587,.114));
