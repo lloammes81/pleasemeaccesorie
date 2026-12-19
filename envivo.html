@@ -632,6 +632,17 @@
   const AJ = (() => { let a = {}; try { a = JSON.parse(localStorage.getItem('pm_envivo_ajustes') || '{}') || {}; } catch (e) {}
     return { int: a.int || {}, ret: a.ret || {}, maq: a.maq || {}, tono: a.tono || {}, look: a.look || '', nit: a.nit ?? 60 }; })();
   const guardarAjustes = () => { try { localStorage.setItem('pm_envivo_ajustes', JSON.stringify(AJ)); } catch (e) {} };
+  // Primera vez en este equipo (nada guardado): arranca con el look Natural ya puesto.
+  // Después se usa siempre el último filtro o look elegido, sin tener que tocarlo.
+  (() => {
+    let nuevo = true;
+    try { nuevo = localStorage.getItem('pm_envivo_filtro') == null && localStorage.getItem('pm_envivo_ajustes') == null; } catch (e) {}
+    const L = nuevo && LOOKS.find(x => x.id === 'natural');
+    if (!L) return;
+    filtro = L.f; AJ.int[L.f] = L.i; AJ.ret = { ...L.ret }; AJ.maq = { ...L.maq }; AJ.tono = { ...AJ.tono, ...L.tono }; AJ.look = L.id;
+    try { localStorage.setItem('pm_envivo_filtro', filtro); } catch (e) {}
+    guardarAjustes();
+  })();
   const hexRGB = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
 
   function paramsFiltro() {
@@ -867,6 +878,7 @@
       const pt = i => [pts[i][0] * W, pts[i][1] * H];
       const ancho = Math.hypot(pt(234)[0] - pt(454)[0], pt(234)[1] - pt(454)[1]);
       const medio = idx => idx.reduce((s, i) => [s[0] + pt(i)[0] / idx.length, s[1] + pt(i)[1] / idx.length], [0, 0]);
+      const entre = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       const poli = (g, puntos, color, blur) => {
         g.filter = 'blur(' + Math.max(.5, blur) + 'px)'; g.fillStyle = color; g.beginPath();
         puntos.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.fill();
@@ -875,8 +887,12 @@
       poli(g1, LAB_INT.map(pt), '#0f0', ancho * .008);
       poli(g1, OJO_A.map(pt), '#00f', ancho * .012);
       poli(g1, OJO_B.map(pt), '#00f', ancho * .012);
-      g2.filter = 'blur(' + ancho * .07 + 'px)'; g2.fillStyle = '#f00';
-      [50, 280].forEach(i => { const q = pt(i); g2.beginPath(); g2.arc(q[0], q[1] - ancho * .02, ancho * .11, 0, 7); g2.fill(); });
+      // rubor: trazo difuminado del pómulo hacia la sien (sin bordes redondos que se vean como círculo)
+      [[50, 116, 227], [280, 345, 447]].forEach(idx => {
+        const q = idx.map(pt), ini = entre(q[0], q[1], .15), fin = entre(q[1], q[2], .55);
+        g2.filter = 'blur(' + ancho * .1 + 'px)'; g2.strokeStyle = 'rgba(255,0,0,.75)'; g2.lineWidth = ancho * .08;
+        g2.lineCap = 'round'; g2.lineJoin = 'round'; g2.beginPath(); g2.moveTo(ini[0], ini[1]); g2.lineTo(fin[0], fin[1]); g2.stroke();
+      });
       [[PARPADO_A, CEJA_A, OJO_A], [PARPADO_B, CEJA_B, OJO_B]].forEach(([par, ceja, ojo]) => {
         const c = medio(ojo);
         const arriba = ceja.map(i => { const q = pt(i); return [q[0] + (c[0] - q[0]) * .4, q[1] + (c[1] - q[1]) * .4]; });
@@ -902,15 +918,16 @@
         g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
         puntos.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
       };
-      const entre = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
       // óvalo de la cara (suave)
-      poli(g3, OVALO.map(pt), '#f00', ancho * .05);
+      poli(g3, OVALO.map(pt), '#f00', ancho * .09);   // borde muy difuminado: la luz no marca un óvalo
       // iluminador: pómulos, puente de la nariz, arco del labio y barbilla
       linea(g3, [116, 117, 118].map(pt), ancho * .06, ancho * .04, '#0f0');
       linea(g3, [345, 346, 347].map(pt), ancho * .06, ancho * .04, '#0f0');
       linea(g3, [168, 6, 197, 195].map(pt), ancho * .03, ancho * .025, '#0f0');
       g3.filter = 'blur(' + ancho * .02 + 'px)'; g3.fillStyle = '#0f0';
-      [[0, .02, .025], [152, .06, .04]].forEach(([i, sube, rad]) => { const q = pt(i); g3.beginPath(); g3.arc(q[0], q[1] - ancho * sube, ancho * rad, 0, 7); g3.fill(); });
+      // arco del labio y barbilla: toques alargados y difuminados (no puntos redondos)
+      linea(g3, [37, 0, 267].map(pt).map(q => [q[0], q[1] - ancho * .018]), ancho * .012, ancho * .012, 'rgba(0,255,0,.6)');
+      linea(g3, [[pt(152)[0] - ancho * .04, pt(152)[1] - ancho * .06], [pt(152)[0] + ancho * .04, pt(152)[1] - ancho * .06]], ancho * .03, ancho * .035, 'rgba(0,255,0,.5)');
       // contorno: bajo los pómulos, a los lados de la nariz y a lo largo de la mandíbula
       [[234, 132, 61], [454, 361, 291]].forEach(([oreja, abajo, boca]) => {
         const ini = entre(pt(oreja), pt(abajo), .5), fin = entre(ini, pt(boca), .45);
@@ -961,7 +978,12 @@
           const lm = r && r.faceLandmarks && r.faceLandmarks[0];
           if (lm) {
             if (!pts || ahora - visto > 500) pts = lm.map(q => [q.x, q.y]);
-            else lm.forEach((q, i) => { pts[i][0] += (q.x - pts[i][0]) * .6; pts[i][1] += (q.y - pts[i][1]) * .6; });
+            else {
+              // si la cara se mueve, las máscaras la siguen al instante (evita manchas/círculos desfasados); si está quieta, se suaviza el temblor
+              const mov = Math.hypot(lm[1].x - pts[1][0], lm[1].y - pts[1][1]) / (Math.hypot(lm[234].x - lm[454].x, lm[234].y - lm[454].y) || 1);
+              const k = mov > .03 ? 1 : .6 + mov / .03 * .4;
+              lm.forEach((q, i) => { pts[i][0] += (q.x - pts[i][0]) * k; pts[i][1] += (q.y - pts[i][1]) * k; });
+            }
             visto = ahora;
             mascaras(w, h);
           }
@@ -1238,7 +1260,7 @@
     if (q) { AJ.look = ''; AJ[q.dataset.quitar] = {}; pintarCara(); aplicarAjustes(); }
   });
   pintarFiltros();
-  if (paramsCara()) $('btnFiltros').classList.add('activo');
+  if (paramsFiltro() || paramsCara()) $('btnFiltros').classList.add('activo');
 
   // ── Pantalla dividida (solo al transmitir desde la computadora) ─────
   // Arriba tu cámara y abajo la foto, el nombre y el precio de la pieza que elegiste con 💍 Mostrar.
