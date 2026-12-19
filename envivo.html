@@ -597,10 +597,10 @@
     { id: 'porcelana', nombre: 'Porcelana', ico: '🤍', fondo: 'linear-gradient(135deg,#fff,#f3e3dc)', p: { be: 1, lu: 1, br: 1.1, sa: .92, co: .96, gw: .25 } },
     { id: 'glow',    nombre: 'Glow',     ico: '🌟', fondo: 'linear-gradient(135deg,#ffe29f,#ffa99f)', p: { be: .8, lu: .5, gw: .45, br: 1.04, ca: .2, ro: .2 } },
     { id: 'belleza', nombre: 'Belleza',  ico: '🌸', fondo: 'linear-gradient(135deg,#f7b2c4,#f3d1a8)', p: { be: .75, lu: .4, br: 1.07, sa: 1.05, ca: .15 } },
-    { id: 'joyas',   nombre: 'Joyas',    ico: '💎', fondo: 'linear-gradient(135deg,#6ad0ff,#f0d880)', p: { co: 1.18, sa: 1.35, br: 1.03 } },
-    { id: 'dorado',  nombre: 'Dorado',   ico: '✨', fondo: 'linear-gradient(135deg,#b48226,#f0d880)', p: { ca: .7, sa: 1.2, br: 1.05, se: .08 } },
+    { id: 'joyas',   nombre: 'Joyas',    ico: '💎', fondo: 'linear-gradient(135deg,#6ad0ff,#f0d880)', p: { co: 1.12, sa: 1.25, br: 1.03 } },
+    { id: 'dorado',  nombre: 'Dorado',   ico: '✨', fondo: 'linear-gradient(135deg,#b48226,#f0d880)', p: { ca: .5, sa: 1.12, br: 1.05, se: .06 } },
     { id: 'brillo',  nombre: 'Luz',      ico: '☀️', fondo: 'linear-gradient(135deg,#fff3b0,#ffd166)', p: { br: 1.16, co: 1.05, sa: 1.08 } },
-    { id: 'rosa',    nombre: 'Rosa',     ico: '💗', fondo: 'linear-gradient(135deg,#ff8fb1,#ffc4d6)', p: { ro: .8, br: 1.07, be: .5, lu: .3, sa: 1.05 } },
+    { id: 'rosa',    nombre: 'Rosa',     ico: '💗', fondo: 'linear-gradient(135deg,#ff8fb1,#ffc4d6)', p: { ro: .55, br: 1.06, be: .5, lu: .3, sa: 1.03 } },
     { id: 'frio',    nombre: 'Frío',     ico: '❄️', fondo: 'linear-gradient(135deg,#8ec5ff,#cfe8ff)', p: { ca: -.6, sa: 1.05, br: 1.03 } },
     { id: 'vintage', nombre: 'Vintage',  ico: '📷', fondo: 'linear-gradient(135deg,#a47148,#e6c79c)', p: { se: .55, co: 1.08, br: .97 } },
     { id: 'byn',     nombre: 'B/N',      ico: '🖤', fondo: 'linear-gradient(135deg,#111,#ddd)', p: { sa: 0, co: 1.15 } },
@@ -684,40 +684,46 @@
       vec3 k1=vec3(0.),k2=vec3(0.),k3=vec3(0.),k4=vec3(0.);
       if(cara>.5){k1=texture2D(m1,q).rgb;k2=texture2D(m2,q).rgb;k3=texture2D(m3,q).rgb;k4=texture2D(m4,q).rgb;}
       float labio=clamp(k1.r-k1.g,0.,1.);
-      vec3 s=c,g=c;float pc=0.;
+      vec3 s=c,g=c;
+      float Y0=dot(c0,vec3(.299,.587,.114));
+      float cb=(c0.b-Y0)*.564+.5,cr=(c0.r-Y0)*.713+.5;
+      float pc=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.08,.22,Y0);
       if(be>0.||gw>0.||cara>.5||nit>0.){
         vec2 a2=vec2(px.x/px.y,1.);
-        float ws=1.;vec3 g1=c0;
+        float ws=1.;
         for(int i=0;i<12;i++){
           float a=float(i)*.5236;
           vec2 o=vec2(cos(a),sin(a))*a2;
           vec3 n1=texture2D(t,q+o*.006).rgb;
           vec3 n2=texture2D(t,q+vec2(o.x*.866-o.y*.5,o.x*.5+o.y*.866)*.014).rgb;
           vec3 d1=n1-c0,d2=n2-c0;
-          float w1=exp(-dot(d1,d1)*40.),w2=exp(-dot(d2,d2)*40.);
-          s+=n1*w1+n2*w2;ws+=w1+w2;g+=n1+n2;g1+=n1;
+          float w1=exp(-dot(d1,d1)*60.),w2=exp(-dot(d2,d2)*60.);
+          s+=n1*w1+n2*w2;ws+=w1+w2;g+=n1+n2;
         }
-        s/=ws;g/=25.;g1/=13.;
-        float Y=dot(c,vec3(.299,.587,.114));
-        float cb=(c.b-Y)*.564+.5,cr=(c.r-Y)*.713+.5;
-        float piel=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.12,.25,Y);
-        pc=piel;
+        s/=ws;g/=25.;
+        float piel=pc;
         if(cara>.5)piel*=mix(.35,1.,k3.r);
         piel*=(1.-k1.b)*(1.-.7*labio);
-        float fuerza=clamp(be*mix(.15,.85,piel)+ton*piel*.35,0.,.9);
+        // suavizado solo en la piel (pelo, ojos y joyas quedan intactos) y deja casi la mitad de su textura
+        float fuerza=clamp(be*.75*piel+ton*piel*.35,0.,.8);
         c=mix(c,s,fuerza);
-        c+=(c0-s)*.3*fuerza;                       // deja la textura fina de la piel: se ve nítida, no borrosa
-        c+=(c0-g1)*nit*mix(1.3,.7,piel);           // nitidez: realza detalles (ojos, cabello, joyas) y un poco la piel
-        c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y)*.22;
+        c+=(c0-s)*.45*fuerza;
+        // nitidez fina (1,5 px): define pestañas, cabello y joyas sin halos; casi no toca la piel
+        vec3 nb=(texture2D(t,q+vec2(px.x*1.5,0.)).rgb+texture2D(t,q-vec2(px.x*1.5,0.)).rgb
+                +texture2D(t,q+vec2(0.,px.y*1.5)).rgb+texture2D(t,q-vec2(0.,px.y*1.5)).rgb)*.25;
+        c+=clamp((c0-nb)*nit*1.4*mix(1.,.25,piel),-.05,.05);
+        c+=vec3(1.,.96,.94)*lu*piel*max(0.,.62-Y0)*.2;
         float rojo=max(0.,c.r-(c.g+c.b)*.5-.16);c.r-=rojo*ton*piel*.6;
-        c=mix(c,1.-(1.-c)*(1.-g*.55),gw);
+        // glow: resplandor que sale de las zonas claras, sin lavar toda la imagen
+        vec3 halo=max(g-vec3(.45),0.)*1.6;
+        c=1.-(1.-c)*(1.-(g*.18+halo*.5)*gw);
         c+=((c-g)*1.3+vec3(.05))*mir*k1.b;
       }
       if(cara>.5){
         float Y=dot(c,vec3(.299,.587,.114));
         c+=vec3(1.,.97,.92)*luz*k3.r*pc*(.08+.22*(1.-Y));
-        c=mix(c,vec3(1.),k4.r*max(luz,mir)*.9);
-        c=mix(c,vec3(min(1.,Y*1.12+.05))*vec3(.98,1.,1.03),k1.g*die*smoothstep(.2,.45,Y)*.8);
+        c=mix(c,vec3(1.),k4.r*max(luz,mir)*.45);
+        c=mix(c,min(mix(vec3(Y),c,.35)*1.07+vec3(.03,.035,.045),vec3(1.)),k1.g*die*smoothstep(.2,.45,Y)*.75);   // blanquea sin dejar los dientes grises
         float Ys=dot(s,vec3(.299,.587,.114));
         vec3 tinte=cLab*(.3+1.3*Ys)+(c0-s)*.9+vec3(max(0.,Y-Ys)*1.2);
         c=mix(c,clamp(tinte,0.,1.),labio*lab*.75);
@@ -725,12 +731,16 @@
         c=mix(c,c*cSom*1.45,k2.g*som*.6);
         c=mix(c,c*vec3(.8,.68,.62),k3.b*con*pc*.6);
         c=1.-(1.-c)*(1.-vec3(1.,.95,.86)*k3.g*ilu*pc*.4);
-        c=mix(c,c*.15,k2.b*del*.9);
-        c=mix(c,c*.08,k4.g*pes*.9);
+        c=mix(c,c*.25,k2.b*del*.8);
+        c=mix(c,c*.3,k4.g*pes*.7);
       }
-      c=(c-.5)*co+.5;c*=br;
-      float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,sa);
-      c+=vec3(.08,.02,-.08)*ca+vec3(.06,-.03,.03)*ro;
+      c=clamp(c,0.,1.);
+      c=mix(c,c*c*(3.-2.*c),clamp((co-1.)*2.5,-1.,1.));
+      c=1.-pow(1.-c,vec3(br));
+      float l=dot(c,vec3(.299,.587,.114));
+      float sat=max(c.r,max(c.g,c.b))-min(c.r,min(c.g,c.b));
+      c=mix(vec3(l),c,sa>1.?1.+(sa-1.)*(1.-.5*pc)*(1.-sat):sa);
+      c+=(vec3(.08,.02,-.08)*ca+vec3(.06,-.03,.03)*ro)*(.35+2.6*l*(1.-l));
       vec3 sp=vec3(dot(c,vec3(.393,.769,.189)),dot(c,vec3(.349,.686,.168)),dot(c,vec3(.272,.534,.131)));
       gl_FragColor=vec4(clamp(mix(c,sp,se),0.,1.),1.);
     }`;
@@ -879,11 +889,11 @@
         par.forEach(i => { const q = pt(i); g2.lineTo(q[0], q[1]); }); g2.stroke();
         // pestañas: trazos cortos desde el párpado hacia arriba y afuera (más largas hacia la esquina de afuera)
         const anchoOjo = Math.hypot(ext[0] - int[0], ext[1] - int[1]);
-        g4.filter = 'blur(.4px)'; g4.strokeStyle = '#0f0'; g4.lineWidth = Math.max(1, ancho * .006); g4.lineCap = 'round';
+        g4.filter = 'blur(.6px)'; g4.strokeStyle = '#0f0'; g4.lineWidth = Math.max(1, ancho * .0042); g4.lineCap = 'round';
         par.slice(0, -2).forEach((i, k, lista) => {
           const q = pt(i), t = k / lista.length;
           let dx = q[0] - c[0], dy = q[1] - c[1]; const n = Math.hypot(dx, dy) || 1; dx /= n; dy = dy / n - 1.2;
-          const m = Math.hypot(dx, dy) || 1, largo = anchoOjo * (.24 - .1 * t);
+          const m = Math.hypot(dx, dy) || 1, largo = anchoOjo * (.17 - .07 * t);
           g4.beginPath(); g4.moveTo(q[0], q[1]); g4.lineTo(q[0] + dx / m * largo, q[1] + dy / m * largo); g4.stroke();
         });
       });
