@@ -671,7 +671,7 @@
 
   // ── Dibujo en WebGL (lo usan la transmisión y las miniaturas) ──
   const FRAG = `precision mediump float;varying vec2 uv;
-    uniform sampler2D t,m1,m2,m3,m4,m5;uniform vec2 px;uniform float asp;uniform float fon;uniform vec3 aut;
+    uniform sampler2D t,m1,m2,m3,m4,m5;uniform vec2 px;uniform float asp;uniform float fon,sgp;uniform vec3 aut;
     uniform float br,co,sa,ca,se,be,ro,lu,gw;
     uniform float cara,mir,die,lab,rub,som,del,luz,ton,pes,ilu,con,nit,oje;uniform vec3 zm;
     uniform vec3 cLab,cRub,cSom;
@@ -704,6 +704,8 @@
       float pc=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.08,.22,Y0);
       // zona de la cara: degradado redondo muy amplio desde el centro de los ojos (sin ningún borde visible,
       // aunque haya frente amplia, entradas o calvicie)
+      // con la segmentación detallada: la piel real (cara, cuello y manos), sin cabello, barba gris, lentes ni pared
+      if(cara>.5&&sgp>.5)pc=texture2D(m5,q).g*(.25+.75*pc);
       float zona=0.;
       if(cara>.5){
         vec2 cf=(ojo[0].xy+ojo[1].xy)*.5;float de=max(length((ojo[0].xy-ojo[1].xy)*vec2(asp,1.)),1e-3);
@@ -809,7 +811,7 @@
       return tx;
     });
     const u = {};
-    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'nit', 'oje', 'zm', 'm5', 'fon', 'aut',
+    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'nit', 'oje', 'zm', 'm5', 'fon', 'aut', 'sgp',
       'cLab', 'cRub', 'cSom', 'wp', 'wd', 'ojo'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
     gl.uniform1i(u.t, 0); gl.uniform1i(u.m1, 1); gl.uniform1i(u.m2, 2); gl.uniform1i(u.m3, 3); gl.uniform1i(u.m4, 4); gl.uniform1i(u.m5, 5);
     let versionMascara = -1;
@@ -840,9 +842,9 @@
           gl.uniform1f(u.luz, a.luz); gl.uniform1f(u.ton, a.tono); gl.uniform1f(u.pes, a.pestanas); gl.uniform1f(u.ilu, a.iluminador); gl.uniform1f(u.con, a.contorno); gl.uniform1f(u.oje, a.ojeras || 0);
           gl.uniform3fv(u.cLab, a.cLab); gl.uniform3fv(u.cRub, a.cRub); gl.uniform3fv(u.cSom, a.cSom);
           gl.uniform4fv(u.wp, d.wp); gl.uniform2fv(u.wd, d.wd); gl.uniform4fv(u.ojo, d.ojo);
-          gl.uniform1f(u.fon, d.fondoListo ? a.fondo || 0 : 0); gl.uniform3fv(u.aut, d.auto);
+          gl.uniform1f(u.fon, d.fondoListo ? a.fondo || 0 : 0); gl.uniform3fv(u.aut, d.auto); gl.uniform1f(u.sgp, d.pielLista ? 1 : 0);
         } else {
-          gl.uniform1f(u.fon, 0); gl.uniform3f(u.aut, 1, 1, 1);
+          gl.uniform1f(u.fon, 0); gl.uniform3f(u.aut, 1, 1, 1); gl.uniform1f(u.sgp, 0);
           ['mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'oje'].forEach(k => gl.uniform1f(u[k], 0));
         }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -853,7 +855,9 @@
   // ── Detección de cara (MediaPipe Face Landmarker, 478 puntos) ──
   const MP = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
   const MODELO_CARA = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
-  let detector = null, segmentador = null, cargaCara = null, estadoCara = '';
+  let detector = null, segmentador = null, segDetalle = null, cargaCara = null, estadoCara = '';
+  // segmentación detallada (fondo, cabello, piel del cuerpo, piel de la cara, ropa, otros): ~16 MB, se baja una vez
+  const MODELO_DETALLE = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/latest/selfie_multiclass_256x256.tflite';
   const MODELO_FONDO = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
   function cargarCara() {
     if (cargaCara) return cargaCara;
@@ -868,6 +872,9 @@
       const opS = delegado => ({ baseOptions: { modelAssetPath: MODELO_FONDO, delegate: delegado }, runningMode: 'VIDEO', outputCategoryMask: false, outputConfidenceMasks: true });
       mp.ImageSegmenter.createFromOptions(archivos, opS('GPU')).catch(() => mp.ImageSegmenter.createFromOptions(archivos, opS('CPU')))
         .then(x => { segmentador = x; }).catch(e => console.warn('[Fondo]', e));
+      const opD = delegado => ({ ...opS(delegado), baseOptions: { modelAssetPath: MODELO_DETALLE, delegate: delegado } });
+      mp.ImageSegmenter.createFromOptions(archivos, opD('GPU')).catch(() => mp.ImageSegmenter.createFromOptions(archivos, opD('CPU')))
+        .then(x => { segDetalle = x; }).catch(e => console.warn('[Piel]', e));
       ponerEstadoCara('buscando');
       return detector;
     })().catch(e => { console.warn('[Retoque]', e); cargaCara = null; ponerEstadoCara('error'); });
@@ -912,7 +919,7 @@
 
   function crearSeguidor() {
     const m1 = document.createElement('canvas'), m2 = document.createElement('canvas'), m3 = document.createElement('canvas'), m4 = document.createElement('canvas');
-    let pts = null, visto = 0, ultimo = 0, ultimoTs = 0, version = 0, cada = 45, segTs = 0, fondoListo = false;
+    let pts = null, visto = 0, ultimo = 0, ultimoTs = 0, version = 0, cada = 45, segTs = 0, fondoListo = false, pielLista = false, segUltimo = 0, segCada = 150;
     const m5 = document.createElement('canvas'), segIn = document.createElement('canvas'), med = document.createElement('canvas');
     m5.width = m5.height = 2; med.width = med.height = 20;
     const auto = new Float32Array([1, 1, 1]);
@@ -942,16 +949,25 @@
       const W = 256, H = Math.max(2, Math.round(W * vh / vw));
       if (segIn.width !== W || segIn.height !== H) { segIn.width = W; segIn.height = H; }
       segIn.getContext('2d').drawImage(v, 0, 0, W, H);
-      segmentador.segmentForVideo(segIn, ts, r => {
-        const m = r && r.confidenceMasks && r.confidenceMasks[0];
-        if (!m) return;
-        const a = m.getAsFloat32Array(), mw = m.width, mh = m.height;
+      const seg = segDetalle || segmentador, t0 = performance.now();
+      // m5: R = persona, G = piel (cara + cuerpo), B = cabello
+      seg.segmentForVideo(segIn, ts, r => {
+        const ms = r && r.confidenceMasks;
+        if (!ms || !ms[0]) return;
+        const mw = ms[0].width, mh = ms[0].height, det = ms.length >= 6;
+        const A = det ? [ms[0], ms[1], ms[2], ms[3]].map(x => x.getAsFloat32Array()) : [ms[0].getAsFloat32Array()];
         if (m5.width !== mw || m5.height !== mh) { m5.width = mw; m5.height = mh; }
-        const g = m5.getContext('2d'), img = g.createImageData(mw, mh);
-        for (let i = 0; i < a.length; i++) { const x = a[i] * 255; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = x; img.data[i * 4 + 3] = 255; }
+        const g = m5.getContext('2d'), img = g.createImageData(mw, mh), D = img.data;
+        for (let i = 0; i < mw * mh; i++) {
+          if (det) { D[i * 4] = (1 - A[0][i]) * 255; D[i * 4 + 1] = Math.min(1, A[2][i] + A[3][i]) * 255; D[i * 4 + 2] = A[1][i] * 255; }
+          else { D[i * 4] = A[0][i] * 255; D[i * 4 + 1] = D[i * 4 + 2] = 0; }
+          D[i * 4 + 3] = 255;
+        }
         g.putImageData(img, 0, 0);
-        fondoListo = true;
+        fondoListo = true; pielLista = det;
       });
+      // en teléfonos lentos se segmenta menos seguido para no trabar la cámara
+      segCada = Math.min(600, Math.max(120, (performance.now() - t0) * 4));
     }
     // Máscaras de la cara: m1 = labios (R), boca por dentro (G), ojos (B);
     // m2 = rubor (R), sombra de ojos (G), delineado (B);
@@ -1081,14 +1097,17 @@
             visto = ahora;
             const vw = v.videoWidth || v.naturalWidth || w, vh = v.videoHeight || v.naturalHeight || h;
             medirLuz(v, vw, vh);
-            if (segmentador && aj.fondo > 0) try { segTs = Math.max(ultimoTs, segTs + 1); separarFondo(v, vw, vh, segTs); } catch (e) {}
+            if ((segDetalle || (segmentador && aj.fondo > 0)) && ahora - segUltimo > segCada) {
+              segUltimo = ahora;
+              try { segTs = Math.max(ultimoTs, segTs + 1); separarFondo(v, vw, vh, segTs); } catch (e) {}
+            }
             mascaras(w, h);
           }
         }
         if (!detector) return null;
         if (!pts || ahora - visto > 500) { ponerEstadoCara('buscando'); return null; }
         ponerEstadoCara('vista');
-        return { ...geometria(w, h, aj), m1, m2, m3, m4, m5, version, aj, auto, fondoListo };
+        return { ...geometria(w, h, aj), m1, m2, m3, m4, m5, version, aj, auto, fondoListo, pielLista };
       },
     };
   }
