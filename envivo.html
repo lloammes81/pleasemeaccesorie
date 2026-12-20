@@ -47,6 +47,7 @@
   #stage { position: fixed; top: 0; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: calc(100vh * 9 / 16); overflow: hidden; background: #0a0804; }
   #cam { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   #cam.espejo { transform: scaleX(-1); }
+  #cam.completo { object-fit: contain; background: #000; }
   #stage { touch-action: none; }
   #hoja, #filtros, #ajustes, #conectadas, #lista, #conLista, .fx-pane, #filtrosLista, #looksLista { touch-action: pan-x pan-y; }
   #zoomTag { position: absolute; top: calc(54px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 6; display: none;
@@ -336,26 +337,15 @@
 
   <div id="filtros">
     <div class="hoja-cab"><b>Efectos de cámara</b><button type="button" id="filtrosCerrar">×</button></div>
-    <div class="fx-tabs"><button type="button" data-tab="looks" class="on">Looks</button><button type="button" data-tab="filtros">Filtros</button><button type="button" data-tab="retoque">Retoque</button><button type="button" data-tab="maquillaje">Maquillaje</button></div>
+    <div class="fx-tabs"><button type="button" data-tab="looks" class="on">Looks</button><button type="button" data-tab="filtros">Filtros</button></div>
     <div class="fx-pane on" data-pane="looks">
       <div class="fx-estado"></div>
       <div id="looksLista"></div>
-      <p class="fx-ayuda">Un toque combina filtro, retoque y maquillaje. Después puedes ajustar cada barra en las otras pestañas.</p>
+      <p class="fx-ayuda">Un toque y listo: el look pone retoque y maquillaje automáticamente y sigue tu cara.</p>
     </div>
     <div class="fx-pane" data-pane="filtros">
       <div id="filtrosLista"></div>
-      <div class="fx-fila" id="intFila"><label>Intensidad</label><input type="range" min="0" max="100" step="1" id="intensidad"><output id="intVal">100</output></div>
-      <div class="fx-fila"><label>Nitidez</label><input type="range" min="0" max="100" step="1" data-aj="nit" class="barra-nit"><output class="val-nit">60</output></div>
-    </div>
-    <div class="fx-pane" data-pane="retoque">
-      <div class="fx-estado"></div>
-      <div id="retoqueLista"></div>
-      <button type="button" class="fx-quitar" data-quitar="ret">Quitar retoque</button>
-    </div>
-    <div class="fx-pane" data-pane="maquillaje">
-      <div class="fx-estado"></div>
-      <div id="maqLista"></div>
-      <button type="button" class="fx-quitar" data-quitar="maq">Quitar maquillaje</button>
+      <p class="fx-ayuda">El filtro cambia el color de la imagen; el retoque del look que tengas se mantiene.</p>
     </div>
     <p class="nota" id="filtrosNota">Las clientas ven los efectos que elijas. Con efectos, mantén esta pantalla al frente.</p>
   </div>
@@ -573,7 +563,9 @@
     try {
       if (!navigator.mediaDevices) throw Object.assign(new Error('sin mediaDevices'), { name: 'SecurityError' });
       const nuevo = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: camara, width: { ideal: 1080 }, height: { ideal: 1920 }, frameRate: { ideal: 30, max: 30 } },
+        // Resolución estándar del sensor y sin recorte: el teléfono la gira solo a vertical y se ve el campo completo
+        // (pedir 1080×1920 hacía que muchos teléfonos recortaran la imagen y la cámara se viera muy cerca)
+        video: { facingMode: camara, width: { ideal: 1280 }, height: { ideal: 720 }, resizeMode: { ideal: 'none' }, frameRate: { ideal: 30, max: 30 } },
         // Sin cancelación de eco: en esta pantalla no suena nada y ese filtro deja la voz «hueca» / metálica
         audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }
       });
@@ -637,9 +629,14 @@
   (() => {
     let nuevo = true;
     try { nuevo = localStorage.getItem('pm_envivo_filtro') == null && localStorage.getItem('pm_envivo_ajustes') == null; } catch (e) {}
-    const L = nuevo && LOOKS.find(x => x.id === 'natural');
-    if (!L) return;
-    filtro = L.f; AJ.int[L.f] = L.i; AJ.ret = { ...L.ret }; AJ.maq = { ...L.maq }; AJ.tono = { ...AJ.tono, ...L.tono }; AJ.look = L.id;
+    AJ.nit = 60;
+    const L = LOOKS.find(x => x.id === (nuevo ? 'natural' : AJ.look));
+    if (!L) {   // sin look: solo el filtro de color, con su intensidad automática
+      if (!nuevo) { AJ.int = {}; AJ.ret = {}; AJ.maq = {}; guardarAjustes(); }
+      return;
+    }
+    if (nuevo || filtro === L.f) filtro = L.f;
+    AJ.int = {}; if (filtro === L.f && L.i != null) AJ.int[L.f] = L.i; AJ.ret = { ...L.ret }; AJ.maq = { ...L.maq }; AJ.tono = { ...AJ.tono, ...L.tono }; AJ.look = L.id;
     try { localStorage.setItem('pm_envivo_filtro', filtro); } catch (e) {}
     guardarAjustes();
   })();
@@ -1080,8 +1077,9 @@
       <span style="background:${L.fondo}"><em>${L.ico}</em></span>${L.nombre}</button>`).join('');
   }
   function elegirFiltro(id) {
-    AJ.look = '';
     filtro = id;
+    const L = LOOKS.find(x => x.id === AJ.look);
+    if (L && L.f === id && L.i != null) AJ.int[id] = L.i; else delete AJ.int[id];   // intensidad automática
     try { localStorage.setItem('pm_envivo_filtro', id); } catch (e) {}
     aplicarAjustes();
     pintarFiltros();
@@ -1172,33 +1170,17 @@
     st.addEventListener('dblclick', e => { if (libre(e)) ponerZoom(1); });
     $('zoomTag').onclick = () => ponerZoom(1);
   })();
-  const barra = (clave, nombre, valor) => `<div class="fx-fila"><label>${nombre}</label>
-    <input type="range" min="0" max="100" step="1" value="${valor}" data-aj="${clave}"><output>${valor}</output></div>`;
   function pintarFiltros() {
     $('filtrosLista').innerHTML = FILTROS.map(f => `<button type="button" class="filtro${f.id === filtro ? ' on' : ''}" data-f="${f.id}">
       <span style="background:${f.fondo}"><em>${f.ico}</em><canvas data-f="${f.id}" width="116" height="116"></canvas></span>${f.nombre}</button>`).join('');
-    const f = FILTROS.find(x => x.id === filtro);
-    $('intFila').hidden = !(f && f.p);
-    if (f && f.p) { const v = AJ.int[filtro] ?? 100; $('intensidad').value = v; $('intVal').textContent = v; }
-    pintarNitidez();
     $('btnFiltros').classList.toggle('activo', !!(paramsFiltro() || paramsCara()));
     pintarMiniaturas();
-  }
-  function pintarCara() {
-    $('retoqueLista').innerHTML = barra('nit', 'Nitidez', AJ.nit) + RETOQUE.map(([k, n]) => barra('ret.' + k, n, AJ.ret[k] || 0)).join('');
-    pintarNitidez();
-    $('maqLista').innerHTML = MAQUILLAJE.map(([k, n]) => barra('maq.' + k, n, AJ.maq[k] || 0) + (TONOS[k]
-      ? `<div class="fx-tonos" data-tono="${k}">${TONOS[k].map(([tn, col], i) => `<button type="button" class="${(AJ.tono[k] || 0) === i ? 'on' : ''}" data-i="${i}" title="${tn}" style="background:${col}"></button>`).join('')}</div>`
-      : '')).join('');
-  }
-  function pintarNitidez() {
-    document.querySelectorAll('input[data-aj="nit"]').forEach(x => { x.value = AJ.nit; if (x.nextElementSibling) x.nextElementSibling.textContent = AJ.nit; });
   }
   function mostrarPestana(p) {
     pestana = p;
     document.querySelectorAll('.fx-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === p));
     document.querySelectorAll('.fx-pane').forEach(x => x.classList.toggle('on', x.dataset.pane === p));
-    if (p === 'filtros') pintarMiniaturas(); else if (p === 'looks') pintarLooks(); else pintarCara();
+    if (p === 'filtros') pintarMiniaturas(); else pintarLooks();
   }
 
   // Miniaturas: cada filtro aplicado a tu propia imagen (se actualizan mientras la pantalla está abierta)
@@ -1237,28 +1219,6 @@
   $('filtrosLista').onclick = e => { const b = e.target.closest('button[data-f]'); if (b) elegirFiltro(b.dataset.f); };
   $('looksLista').onclick = e => { const b = e.target.closest('button[data-look]'); if (b) aplicarLook(b.dataset.look); };
   document.querySelector('.fx-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) mostrarPestana(b.dataset.tab); };
-  $('filtros').addEventListener('input', e => {
-    const r = e.target.closest('input[type=range]');
-    if (!r) return;
-    const v = Number(r.value);
-    if (r.dataset.aj === 'nit') { AJ.nit = v; pintarNitidez(); aplicarAjustes(); return; }
-    AJ.look = '';
-    if (r.id === 'intensidad') { AJ.int[filtro] = v; $('intVal').textContent = v; }
-    else { const [g, k] = r.dataset.aj.split('.'); AJ[g][k] = v; r.nextElementSibling.textContent = v; }
-    aplicarAjustes();
-  });
-  $('filtros').addEventListener('click', e => {
-    const tono = e.target.closest('.fx-tonos button');
-    if (tono) {
-      const k = tono.parentNode.dataset.tono;
-      AJ.look = '';
-      AJ.tono[k] = Number(tono.dataset.i);
-      if (!(AJ.maq[k] > 0)) AJ.maq[k] = 60;     // al elegir un tono, se enciende
-      pintarCara(); aplicarAjustes(); return;
-    }
-    const q = e.target.closest('[data-quitar]');
-    if (q) { AJ.look = ''; AJ[q.dataset.quitar] = {}; pintarCara(); aplicarAjustes(); }
-  });
   pintarFiltros();
   if (paramsFiltro() || paramsCara()) $('btnFiltros').classList.add('activo');
 
@@ -1350,6 +1310,7 @@
     nuevo.getVideoTracks().forEach(t => { try { t.contentHint = 'detail'; } catch (e) {} });
     const v = $('cam');
     v.srcObject = nuevo;
+    v.onloadedmetadata = v.onresize = () => v.classList.toggle('completo', v.videoWidth > v.videoHeight * 1.05 && innerHeight > innerWidth);
     v.classList.toggle('espejo', camara === 'user' && !simulada && !dividida);
     v.play().catch(() => {});
     // Las clientas conectadas pasan a ver la nueva cámara sin reconectarse
