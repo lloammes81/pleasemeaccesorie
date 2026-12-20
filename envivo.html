@@ -597,19 +597,19 @@
     { id: 'vintage', nombre: 'Vintage',  ico: '📷', fondo: 'linear-gradient(135deg,#a47148,#e6c79c)', p: { se: .55, co: 1.08, br: .97 } },
     { id: 'byn',     nombre: 'B/N',      ico: '🖤', fondo: 'linear-gradient(135deg,#111,#ddd)', p: { sa: 0, co: 1.15 } },
   ];
-  const RETOQUE = [['luz', 'Luz de aro'], ['tono', 'Tono parejo'], ['afinar', 'Afinar rostro'], ['ojos', 'Ojos grandes'], ['mirada', 'Iluminar mirada'], ['dientes', 'Dientes blancos']];
+  const RETOQUE = [['luz', 'Luz de aro'], ['tono', 'Tono parejo'], ['afinar', 'Afinar rostro'], ['ojos', 'Ojos grandes'], ['mirada', 'Iluminar mirada'], ['ojeras', 'Quitar ojeras'], ['dientes', 'Dientes blancos']];
   const MAQUILLAJE = [['labial', 'Labial'], ['rubor', 'Rubor'], ['sombra', 'Sombra de ojos'], ['delineado', 'Delineado'], ['pestanas', 'Pestañas'], ['iluminador', 'Iluminador'], ['contorno', 'Contorno']];
   // Looks de un toque: combinan filtro, retoque y maquillaje (como los efectos populares de TikTok)
   const LOOKS = [
-    { id: 'natural', nombre: 'Natural', ico: '🌿', fondo: 'linear-gradient(135deg,#f3d9c4,#e2ad92)', f: 'belleza', i: 45,
-      ret: { luz: 30, tono: 35, mirada: 25, dientes: 20 }, maq: { labial: 20, rubor: 18, iluminador: 18 }, tono: { labial: 0, rubor: 1 } },
-    { id: 'fresca', nombre: 'Fresca', ico: '🌷', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', f: 'joven', i: 50,
-      ret: { luz: 40, tono: 45, ojos: 8, mirada: 30, dientes: 25 }, maq: { labial: 28, rubor: 30, iluminador: 25, pestanas: 25 }, tono: { labial: 1, rubor: 0 } },
+    { id: 'natural', nombre: 'Natural', ico: '🌿', fondo: 'linear-gradient(135deg,#f3d9c4,#e2ad92)', f: 'belleza', i: 60,
+      ret: { luz: 35, tono: 55, ojeras: 55, mirada: 25, dientes: 20 }, maq: { labial: 10, rubor: 12, iluminador: 15 }, tono: { labial: 0, rubor: 1 } },
+    { id: 'fresca', nombre: 'Fresca', ico: '🌷', fondo: 'linear-gradient(135deg,#ffd6e0,#ffe9c7)', f: 'joven', i: 65,
+      ret: { luz: 40, tono: 60, ojeras: 60, ojos: 8, mirada: 30, dientes: 25 }, maq: { labial: 28, rubor: 30, iluminador: 25, pestanas: 25 }, tono: { labial: 1, rubor: 0 } },
     { id: 'glam', nombre: 'Glam', ico: '💋', fondo: 'linear-gradient(135deg,#b0142c,#f0d880)', f: 'glow', i: 50,
-      ret: { luz: 35, tono: 45, afinar: 15, ojos: 10, mirada: 35, dientes: 30 },
+      ret: { luz: 35, tono: 55, ojeras: 55, afinar: 15, ojos: 10, mirada: 35, dientes: 30 },
       maq: { labial: 55, rubor: 28, sombra: 35, delineado: 45, pestanas: 45, iluminador: 35, contorno: 28 }, tono: { labial: 2, rubor: 0, sombra: 0 } },
     { id: 'noche', nombre: 'Noche', ico: '🌙', fondo: 'linear-gradient(135deg,#2b1630,#6b1230)', f: 'dorado', i: 45,
-      ret: { luz: 22, tono: 40, afinar: 12, ojos: 8, mirada: 30 },
+      ret: { luz: 22, tono: 50, ojeras: 50, afinar: 12, ojos: 8, mirada: 30 },
       maq: { labial: 55, rubor: 15, sombra: 45, delineado: 55, pestanas: 50, iluminador: 22, contorno: 30 }, tono: { labial: 3, rubor: 2, sombra: 3 } },
     { id: 'nada', nombre: 'Sin efectos', ico: '⭕', fondo: '#333', f: 'normal', ret: {}, maq: {}, tono: {} },
   ];
@@ -660,7 +660,7 @@
     const tono = k => hexRGB((TONOS[k][AJ.tono[k] || 0] || TONOS[k][0])[1]);
     const c = { afinar: v('afinar'), ojos: v('ojos'), mirada: v('mirada'), dientes: v('dientes'),
       labial: v('labial'), rubor: v('rubor'), sombra: v('sombra'), delineado: v('delineado'),
-      luz: v('luz'), tono: v('tono'), pestanas: v('pestanas'), iluminador: v('iluminador'), contorno: v('contorno'),
+      luz: v('luz'), tono: v('tono'), ojeras: v('ojeras'), pestanas: v('pestanas'), iluminador: v('iluminador'), contorno: v('contorno'),
       cLab: tono('labial'), cRub: tono('rubor'), cSom: tono('sombra') };
     return Object.keys(c).some(k => typeof c[k] === 'number' && c[k] > 0) ? c : null;
   }
@@ -669,7 +669,7 @@
   const FRAG = `precision mediump float;varying vec2 uv;
     uniform sampler2D t,m1,m2,m3,m4;uniform vec2 px;uniform float asp;
     uniform float br,co,sa,ca,se,be,ro,lu,gw;
-    uniform float cara,mir,die,lab,rub,som,del,luz,ton,pes,ilu,con,nit;uniform vec3 zm;
+    uniform float cara,mir,die,lab,rub,som,del,luz,ton,pes,ilu,con,nit,oje;uniform vec3 zm;
     uniform vec3 cLab,cRub,cSom;
     uniform vec4 wp[10];uniform vec2 wd[10];uniform vec4 ojo[2];
     vec2 deformar(vec2 q){
@@ -696,6 +696,13 @@
       float Y0=dot(c0,vec3(.299,.587,.114));
       float cb=(c0.b-Y0)*.564+.5,cr=(c0.r-Y0)*.713+.5;
       float pc=(1.-smoothstep(.06,.12,abs(cb-.40)))*(1.-smoothstep(.06,.12,abs(cr-.60)))*smoothstep(.08,.22,Y0);
+      // zona de la cara: degradado redondo muy amplio desde el centro de los ojos (sin ningún borde visible,
+      // aunque haya frente amplia, entradas o calvicie)
+      float zona=0.;
+      if(cara>.5){
+        vec2 cf=(ojo[0].xy+ojo[1].xy)*.5;float de=max(length((ojo[0].xy-ojo[1].xy)*vec2(asp,1.)),1e-3);
+        zona=1.-smoothstep(de*1.4,de*3.6,length((q-cf)*vec2(asp,1.)));
+      }
       if(be>0.||gw>0.||cara>.5||nit>0.){
         vec2 a2=vec2(px.x/px.y,1.);
         float ws=1.;
@@ -710,12 +717,12 @@
         }
         s/=ws;g/=25.;
         float piel=pc;
-        if(cara>.5)piel*=mix(.35,1.,k3.r);
+        if(cara>.5)piel*=mix(.5,1.,zona);
         piel*=(1.-k1.b)*(1.-.7*labio);
         // suavizado solo en la piel (pelo, ojos y joyas quedan intactos) y deja casi la mitad de su textura
-        float fuerza=clamp(be*.75*piel+ton*piel*.35,0.,.8);
+        float fuerza=clamp(be*.8*piel+ton*piel*.4,0.,.85);
         c=mix(c,s,fuerza);
-        c+=(c0-s)*.45*fuerza;
+        c+=(c0-s)*.32*fuerza;   // conserva algo de textura para que no se vea plástico
         // nitidez fina (1,5 px): define pestañas, cabello y joyas sin halos; casi no toca la piel
         vec3 nb=(texture2D(t,q+vec2(px.x*1.5,0.)).rgb+texture2D(t,q-vec2(px.x*1.5,0.)).rgb
                 +texture2D(t,q+vec2(0.,px.y*1.5)).rgb+texture2D(t,q-vec2(0.,px.y*1.5)).rgb)*.25;
@@ -729,7 +736,8 @@
       }
       if(cara>.5){
         float Y=dot(c,vec3(.299,.587,.114));
-        c+=(c*(.3+.5*(1.-Y))+vec3(.02,.015,.01))*luz*k3.r*pc*(1.-Y)*.55;   // luz de aro: ilumina sin agrisar la piel oscura
+        c+=(c*(.3+.5*(1.-Y))+vec3(.02,.015,.01))*luz*zona*pc*(1.-Y)*.55;
+        c+=c*k4.b*oje*pc*(1.-Y)*.5;   // aclara las ojeras   // luz de aro: ilumina sin agrisar la piel oscura
         c=mix(c,vec3(1.),k4.r*max(luz,mir)*.45);
         c=mix(c,min(mix(vec3(Y),c,.35)*1.07+vec3(.03,.035,.045),vec3(1.)),k1.g*die*smoothstep(.2,.45,Y)*.75);   // blanquea sin dejar los dientes grises
         float Ys=dot(s,vec3(.299,.587,.114));
@@ -784,7 +792,7 @@
       return tx;
     });
     const u = {};
-    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'nit', 'zm',
+    ['t', 'm1', 'm2', 'm3', 'm4', 'px', 'asp', 'br', 'co', 'sa', 'ca', 'se', 'be', 'ro', 'lu', 'gw', 'cara', 'mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'nit', 'oje', 'zm',
       'cLab', 'cRub', 'cSom', 'wp', 'wd', 'ojo'].forEach(k => u[k] = gl.getUniformLocation(prog, k));
     gl.uniform1i(u.t, 0); gl.uniform1i(u.m1, 1); gl.uniform1i(u.m2, 2); gl.uniform1i(u.m3, 3); gl.uniform1i(u.m4, 4);
     let versionMascara = -1;
@@ -812,11 +820,11 @@
           const a = d.aj;
           gl.uniform1f(u.mir, a.mirada); gl.uniform1f(u.die, a.dientes); gl.uniform1f(u.lab, a.labial);
           gl.uniform1f(u.rub, a.rubor); gl.uniform1f(u.som, a.sombra); gl.uniform1f(u.del, a.delineado);
-          gl.uniform1f(u.luz, a.luz); gl.uniform1f(u.ton, a.tono); gl.uniform1f(u.pes, a.pestanas); gl.uniform1f(u.ilu, a.iluminador); gl.uniform1f(u.con, a.contorno);
+          gl.uniform1f(u.luz, a.luz); gl.uniform1f(u.ton, a.tono); gl.uniform1f(u.pes, a.pestanas); gl.uniform1f(u.ilu, a.iluminador); gl.uniform1f(u.con, a.contorno); gl.uniform1f(u.oje, a.ojeras || 0);
           gl.uniform3fv(u.cLab, a.cLab); gl.uniform3fv(u.cRub, a.cRub); gl.uniform3fv(u.cSom, a.cSom);
           gl.uniform4fv(u.wp, d.wp); gl.uniform2fv(u.wd, d.wd); gl.uniform4fv(u.ojo, d.ojo);
         } else {
-          ['mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con'].forEach(k => gl.uniform1f(u[k], 0));
+          ['mir', 'die', 'lab', 'rub', 'som', 'del', 'luz', 'ton', 'pes', 'ilu', 'con', 'oje'].forEach(k => gl.uniform1f(u[k], 0));
         }
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       },
@@ -855,7 +863,6 @@
   const OJO_B = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398];
   const PARPADO_A = [33, 246, 161, 160, 159, 158, 157, 173, 133], CEJA_A = [55, 65, 52, 53, 46];
   const PARPADO_B = [263, 466, 388, 387, 386, 385, 384, 398, 362], CEJA_B = [285, 295, 282, 283, 276];
-  const OVALO = [10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288, 397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136, 172, 58, 132, 93, 234, 127, 162, 21, 54, 103, 67, 109];
 
   // ¿El navegador difumina en el lienzo (ctx.filter)? Safari en iPhone no lo hace: sin esto las
   // máscaras quedan con bordes duros y se ven círculos y óvalos marcados en la cara.
@@ -884,8 +891,8 @@
     let pts = null, visto = 0, ultimo = 0, ultimoTs = 0, version = 0, cada = 45;
     // Máscaras de la cara: m1 = labios (R), boca por dentro (G), ojos (B);
     // m2 = rubor (R), sombra de ojos (G), delineado (B);
-    // m3 = óvalo de la cara (R, luz de aro y piel), iluminador (G), contorno (B);
-    // m4 = brillo en los ojos (R), pestañas (G)
+    // m3 = (R libre), iluminador (G), contorno (B);
+    // m4 = brillo en los ojos (R), pestañas (G), ojeras (B)
     function mascaras(w, h) {
       const W = 512, H = Math.max(2, Math.round(W * h / w));
       const g1 = m1.getContext('2d'), g2 = m2.getContext('2d'), g3 = m3.getContext('2d'), g4 = m4.getContext('2d');
@@ -939,11 +946,6 @@
         g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath();
         puntos.forEach((q, k) => k ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke();
       });
-      // óvalo de la cara (suave)
-      // un poco más grande que la cara (cubre toda la frente) y muy difuminado: la luz no marca un óvalo;
-      // fuera de la piel no aclara porque el sombreador también exige tono de piel
-      const cen = medio(OVALO);
-      poli(g3, OVALO.map(i => { const q = pt(i); return [cen[0] + (q[0] - cen[0]) * 1.12, cen[1] + (q[1] - cen[1]) * 1.12 - ancho * .03]; }), '#f00', ancho * .1);
       // iluminador: pómulos, puente de la nariz, arco del labio y barbilla
       linea(g3, [116, 117, 118].map(pt), ancho * .06, ancho * .04, '#0f0');
       linea(g3, [345, 346, 347].map(pt), ancho * .06, ancho * .04, '#0f0');
@@ -960,6 +962,11 @@
       linea(g3, [397, 365, 379, 378, 400].map(pt), ancho * .045, ancho * .035, '#00f');
       const o = ancho * .07, a1 = pt(168), b1 = pt(1);
       [-1, 1].forEach(sg => linea(g3, [[a1[0] + sg * o, a1[1]], [b1[0] + sg * o * .8, b1[1] - ancho * .03]], ancho * .025, ancho * .02, '#00f'));
+      // ojeras: media luna bajo cada ojo
+      [[33, 7, 163, 144, 145, 153, 154, 155, 133], [263, 249, 390, 373, 374, 380, 381, 382, 362]].forEach(idx => {
+        const lid = idx.map(pt), baja = lid.map(q => [q[0], q[1] + ancho * .075]).reverse();
+        poli(g4, lid.map(q => [q[0], q[1] + ancho * .012]).concat(baja), '#00f', ancho * .035);
+      });
       // brillo en los ojos (reflejo de la luz de aro en el iris)
       if (pts.length >= 478) {
         g4.filter = 'blur(.5px)'; g4.fillStyle = '#f00';
